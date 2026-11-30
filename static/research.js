@@ -88,7 +88,7 @@
     $('#compare-link').href = '/compare/' + (selected.length ? '?ids=' + selected.join(',') : '');
     document.querySelectorAll('.compare-button').forEach(button => {
       const active = selected.includes(button.dataset.id); button.setAttribute('aria-pressed', String(active));
-      button.textContent = active ? 'Remove from comparison' : 'Compare';
+      button.textContent = button.dataset.unavailable ? `Remove unavailable paper #${button.dataset.id}` : active ? 'Remove from comparison' : 'Compare';
     });
   }
   document.addEventListener('click', event => {
@@ -106,6 +106,37 @@
     if (ids !== null) write(compareKey, validIds(ids.split(',')));
     else if (selection().length) location.replace('/compare/?ids=' + selection().join(','));
   }
+  const feed = $('#research-feed'), viewKey = 'neuro-feed-view-v1', expandedSummaries = new Set();
+  function savedView() { try { return localStorage.getItem(viewKey) === 'compact' ? 'compact' : 'cards'; } catch { return 'cards'; } }
+  function applyView(view) {
+    if (!feed) return;
+    feed.dataset.view = view;
+    feed.querySelector('.view-switch').hidden = false;
+    feed.querySelectorAll('[data-feed-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.feedView === view)));
+    feed.querySelectorAll('.summary-toggle').forEach(button => {
+      const id = button.getAttribute('aria-controls'), expanded = expandedSummaries.has(id);
+      const summary = document.getElementById(id);
+      summary.hidden = view === 'compact' && !expanded;
+      button.hidden = view !== 'compact';
+      button.setAttribute('aria-expanded', String(expanded)); button.textContent = expanded ? 'Hide summary' : 'Show summary';
+    });
+  }
+  feed?.addEventListener('click', event => {
+    const viewButton = event.target.closest('[data-feed-view]');
+    if (viewButton) {
+      const view = viewButton.dataset.feedView; applyView(view);
+      try { localStorage.setItem(viewKey, view); } catch { notice('The display preference could not be saved in this browser.'); }
+    }
+    const summaryButton = event.target.closest('.summary-toggle');
+    if (summaryButton) {
+      const id = summaryButton.getAttribute('aria-controls');
+      if (expandedSummaries.has(id)) expandedSummaries.delete(id); else expandedSummaries.add(id);
+      applyView(feed.dataset.view);
+    }
+  });
+  window.addEventListener('pageshow', () => applyView(savedView()));
+  window.addEventListener('storage', event => { if (event.key === viewKey || event.key === null) applyView(savedView()); });
+  applyView(savedView());
   const topics = $('.topic-navigation');
   if (topics) {
     const mobile = matchMedia('(max-width: 960px)');

@@ -218,9 +218,27 @@ def create_app(settings=None, db_store=None):
                         or any(getattr(filters,k) for k in FILTER_FACETS) or filters.offset or filters.order != 'desc' or filters.sort_by != 'date' or filters.limit != 20)
         title = f'{topic.display_name} — NeuroReadout' if topic else 'NeuroReadout — Neuroscience research, made readable'
         topic_list = categories(db)
+        active_filters = []
+        labels = {'q':'Search', 'keyword':'Keyword text', 'category_id':'Topic', 'source':'Source',
+                  'study_design':'Study design', 'study_system':'Study system', 'method':'Method', 'condition':'Condition'}
+        for key, label in labels.items():
+            value = getattr(filters, key)
+            if not value: continue
+            if key == 'category_id':
+                value = next((c['display_name'] for c in topic_list if c['id'] == value), f'Topic #{value}')
+            elif key in FILTER_FACETS:
+                value = FACETS[FILTER_FACETS[key]][value]
+            params = filters.model_dump(exclude_defaults=True, exclude_none=True)
+            params.pop(key, None); params.pop('offset', None)
+            path = request.url.path
+            if topic and key == 'category_id': path = '/'
+            elif topic: params.pop('category_id', None)
+            active_filters.append(dict(key=key, label=label, value=value,
+                                       remove_url=path + ('?' + urlencode(params) if params else '')))
         follow_query = urlencode(filters.model_dump(include=FOLLOW_FIELDS, exclude_defaults=True, exclude_none=True))
         saved_query = urlencode(filters.model_dump(include=FOLLOW_FIELDS | {'order', 'sort_by'}, exclude_defaults=True, exclude_none=True))
         return render(request, 'feed.html', title=title, topic=topic, filters=filters, total=total,
+                      active_filters=active_filters,
                       saved_query=saved_query,
                       follow_query=follow_query, follow_name=' · '.join(filter(None, [filters.q or filters.keyword, topic.display_name if topic else next((c['display_name'] for c in topic_list if c['id'] == filters.category_id), ''), filters.source])) or 'All research',
                       articles=[public_article(a) for a in rows], categories=topic_list, noindex=filtered,
@@ -278,7 +296,8 @@ def create_app(settings=None, db_store=None):
         selected = list(dict.fromkeys(map(int, values)))
         rows = {a.id: a for a in article_query(db, Filters()).filter(Article.id.in_(selected)).all()}
         return render(request, 'compare.html', title='Compare research — NeuroReadout', noindex=True,
-                      papers=[public_article(rows[id]) for id in selected if id in rows], unavailable=len(selected)-len(rows))
+                      papers=[public_article(rows[id]) for id in selected if id in rows], unavailable=len(selected)-len(rows),
+                      unavailable_ids=[id for id in selected if id not in rows])
 
     @app.get('/api/articles/{article_id}')
     def article_api(article_id: int, db=Depends(get_db)):

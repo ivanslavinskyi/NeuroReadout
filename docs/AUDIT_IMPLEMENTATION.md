@@ -107,9 +107,16 @@ to 9 after a consistent backup. Hashes of all pre-existing table fields matched
 before and after migration, and SQLite integrity/foreign-key checks passed.
 The migration preserves all 52,366 article records and 32,977 public representatives.
 
+The browsing follow-up adds a persistent compact feed view, independently removable
+server-rendered filter chips, and a comparison table with aligned fact rows for up
+to four papers. It also exposes the keyword filter in the form and supports
+removing unavailable comparison entries individually. Cards, filter removal and
+the comparison table retain useful behavior without JavaScript. No schema change
+or source/model request is involved.
+
 The audit backlog still includes richer
 source/content history, source refresh controls, DOI-conflict review, operational
-backup/alert UI, feedback handling, compact feed views, aligned comparison rows,
+backup/alert UI, feedback handling,
 multivalue/date research filters, new-since-last-visit discovery, accounts/sync,
 email digests and shared collections. The new queuing controls were validated
 using disposable fixtures; no paid generation or production deployment was performed.

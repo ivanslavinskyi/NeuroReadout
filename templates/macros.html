@@ -1,10 +1,10 @@
 {% macro card(a) %}
-<article class="article-card" data-article="{{ a.id }}">
+<article class="article-card" data-article="{{ a.id }}" aria-labelledby="feed-title-{{ a.id }}">
   <div class="card-meta"><span class="topic-label topic-{{ a.category_id }}">{{ a.category_name }}</span><span>{{ a.source }}{% if a.source == 'arXiv' %} · Preprint{% endif %}</span></div>
   {% if a.source_status and a.source_status != 'preprint' %}<p class="source-alert">Source status: {{ a.source_status }}</p>{% endif %}
   {% if a.source_text_notice %}<p class="small muted">Source: {{ a.source_text_label }}</p>{% endif %}
-  <h2><a href="{{ a.path }}">{{ a.title }}</a></h2>
-  <p class="article-summary">{{ a.summary or ('No summary is available for this record.' if a.summary_unavailable else 'Summary is being prepared. Open the research record for the original source.') }}</p>
-  <div class="card-bottom"><span class="muted">{{ a.date_label }}</span><div class="card-actions"><button type="button" class="text-button save-button" data-id="{{ a.id }}" aria-pressed="false">Save</button><button type="button" class="text-button read-button" data-id="{{ a.id }}" aria-pressed="false">Mark read</button><button type="button" class="text-button compare-button" data-id="{{ a.id }}" aria-pressed="false">Compare</button>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Source ↗</a>{% endif %}</div></div>
+  <h2 id="feed-title-{{ a.id }}"><a href="{{ a.path }}">{{ a.title }}</a></h2>
+  <p class="article-summary" id="feed-summary-{{ a.id }}">{{ a.summary or ('No summary is available for this record.' if a.summary_unavailable else 'Summary is being prepared. Open the research record for the original source.') }}</p>
+  <div class="card-bottom"><span class="muted">{{ a.date_label }}</span><div class="card-actions"><button type="button" class="text-button summary-toggle" aria-expanded="false" aria-controls="feed-summary-{{ a.id }}" hidden>Show summary</button><button type="button" class="text-button save-button" data-id="{{ a.id }}" aria-pressed="false">Save</button><button type="button" class="text-button read-button" data-id="{{ a.id }}" aria-pressed="false">Mark read</button><button type="button" class="text-button compare-button" data-id="{{ a.id }}" aria-pressed="false">Compare</button>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Source ↗</a>{% endif %}</div></div>
 </article>
 {% endmacro %}

@@ -13,9 +13,9 @@ NeuroReadout is the new name of the application previously called NeuroSummarize
 - Server-rendered research feed, topic pages and permanent article URLs.
 - A single strict JSON response for the headline, summary, SEO title, description, keywords, study design and reported limitations.
 - Source-derived bibliography, original scientific titles, canonical/OG metadata and safe JSON-LD.
-- Mobile layouts, full-text search, source/topic filters, stable pagination and dark mode.
+- Mobile layouts, full-text search, removable active filters, stable pagination and dark mode. A browser-local switch offers cards or a compact list with expandable summaries.
 - Browser-local reading lists with explicit read marks, collections and private notes; validated JSON backup/import for browser or domain transfers.
-- Editable saved searches retaining filters and sort order, filtered RSS, and comparison of two to four public papers.
+- Editable saved searches retaining filters and sort order, filtered RSS, and a row-aligned comparison table for two to four public papers.
 - Structured research facts from the same JSON response, read markers, citations, RIS/BibTeX and filtered CSV/JSON export.
 - Topic colors controlled in administration, with automatic label text contrast and mobile topic navigation without horizontal scrolling.
 - Controlled research tags and outcome/follow-up fields from the same model response.

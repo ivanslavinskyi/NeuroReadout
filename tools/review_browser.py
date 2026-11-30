@@ -137,6 +137,91 @@ def review_workspace(page, context, base, article_id, fits, screenshot):
     page.locator('[data-close=article-dialog]').click()
 
 
+def review_browsing(page, browser, base, store, topic_id, fits, screenshot, engine):
+    ids = []
+    with store.session() as db:
+        for i in range(4):
+            content = dict(CONTENT, title=f'Browsing fixture {i+1}: a study with a different design and population',
+                           summary='A stored research summary with context. ' * (i+3),
+                           population='Adults' if i%2 else 'Mice', sample_size=None if i==0 else f'{i*20} participants',
+                           key_result='A detailed reported result. ' * (i+1), methods=['fmri'])
+            if i == 3: content['title'] += ': ' + 'a long scientific qualifier ' * 18
+            row = Article(title=content['title'], abstract='Fixture source', summary=content['summary'], keywords='browsing',
+                          ai_content=json.dumps(content), content_version=CONTENT_VERSION, ai_status='ready',
+                          source='PubMed', category_id=topic_id)
+            db.add(row); db.flush(); ids.append(row.id)
+        db.commit()
+    nojs = None
+    try:
+        page.goto(base+'/?q=browsing', wait_until='networkidle')
+        expect(page.locator('.article-card')).to_have_count(4)
+        for width in (320,375,390,768,1440):
+            page.set_viewport_size({'width':width,'height':780})
+            page.get_by_role('button',name='Cards',exact=True).click()
+            card_height = page.locator('.article-card').first.bounding_box()['height']
+            page.get_by_role('button',name='Compact list',exact=True).click()
+            expect(page.locator('.article-summary').first).to_be_hidden()
+            assert page.locator('.article-card').first.bounding_box()['height'] < card_height
+            page.locator('.summary-toggle').first.click()
+            expect(page.locator('.summary-toggle').first).to_have_attribute('aria-expanded','true')
+            expect(page.locator('.article-summary').first).to_be_visible()
+            page.locator('.summary-toggle').first.click(); fits()
+        page.reload(wait_until='networkidle')
+        expect(page.locator('#research-feed')).to_have_attribute('data-view','compact')
+        page.set_viewport_size({'width':320,'height':780})
+        page.locator('.article-card').nth(1).scroll_into_view_if_needed(); screenshot('21-compact-feed')
+        page.locator('.article-card .save-button').first.click()
+        expect(page.locator('.article-card .save-button').first).to_have_attribute('aria-pressed','true')
+        page.locator('.article-card .read-button').first.click()
+        expect(page.locator('.article-card .read-button').first).to_have_attribute('aria-pressed','true')
+        page.goto(base+'/topics/imaging?q=browsing&keyword=browsing&source=PubMed&method=fmri&sort_by=id&order=asc',wait_until='networkidle')
+        expect(page.locator('.filter-chip')).to_have_count(5)
+        page.locator('[data-filter=method]').click(); page.wait_for_load_state('networkidle')
+        assert '/topics/imaging?' in page.url and 'method=' not in page.url and 'order=asc' in page.url
+        expect(page.locator('[name=keyword]')).to_have_value('browsing')
+        page.locator('[data-filter=category_id]').click(); page.wait_for_load_state('networkidle')
+        assert '/topics/' not in page.url and 'category_id=' not in page.url and 'source=PubMed' in page.url
+        page.locator('.active-filters').scroll_into_view_if_needed(); fits(); screenshot('22-active-filters')
+        page.get_by_role('link',name='Clear all filters',exact=True).click(); page.wait_for_load_state('networkidle')
+        expect(page.locator('.filter-chip')).to_have_count(0)
+        expect(page.locator('#research-feed')).to_have_attribute('data-view','compact')
+        page.goto(base+'/compare/?ids='+','.join(map(str,ids)),wait_until='networkidle')
+        expect(page.locator('.comparison-paper')).to_have_count(4)
+        for width in (320,375,390,768,1440):
+            page.set_viewport_size({'width':width,'height':780}); fits()
+            assert page.locator('.comparison-table thead').bounding_box()['height'] < 160
+            if width < 768: assert page.locator('.comparison-table tbody th').first.bounding_box()['width'] < 2
+            cells = page.locator('[data-characteristic=key_result] td').evaluate_all('es=>es.map(e=>({top:e.getBoundingClientRect().top,height:e.getBoundingClientRect().height}))')
+            assert len(cells)==4 and max(c['top'] for c in cells)-min(c['top'] for c in cells)<1
+            assert max(c['height'] for c in cells)-min(c['height'] for c in cells)<1
+        page.set_viewport_size({'width':320,'height':780})
+        table = page.locator('.comparison-scroll'); table.scroll_into_view_if_needed(); table.focus()
+        page.keyboard.press('ArrowRight')
+        page.wait_for_function("() => document.querySelector('.comparison-scroll').scrollLeft > 0", timeout=5000)
+        fits(); screenshot('23-aligned-comparison')
+        page.set_viewport_size({'width':1440,'height':900}); table.scroll_into_view_if_needed(); screenshot('24-comparison-desktop')
+        nojs = browser.new_context(java_script_enabled=False, viewport={'width':320,'height':780})
+        offline_page = nojs.new_page(); offline_page.goto(base+'/?q=browsing&source=PubMed',wait_until='networkidle')
+        expect(offline_page.locator('.view-switch')).to_be_hidden()
+        expect(offline_page.locator('.article-summary').first).to_be_visible()
+        offline_page.locator('[data-filter=source]').click(); expect(offline_page.locator('[data-filter=q]')).to_be_visible()
+        offline_page.goto(base+'/compare/?ids='+','.join(map(str,ids)),wait_until='networkidle')
+        expect(offline_page.locator('[data-characteristic=sample_size] td')).to_have_count(4)
+        assert offline_page.locator('html').evaluate('e=>e.scrollWidth<=innerWidth')
+        with store.session() as db: db.get(Article,ids[-1]).is_hidden = True; db.commit()
+        page.reload(wait_until='networkidle')
+        expect(page.locator('.comparison-paper')).to_have_count(3)
+        page.get_by_role('button',name=f'Remove unavailable paper #{ids[-1]}',exact=True).click()
+        page.wait_for_load_state('networkidle'); expect(page.locator('[data-unavailable]')).to_have_count(0)
+        expect(page.locator('#compare-count')).to_have_text('3')
+        page.locator('#clear-comparison').click()
+        page.goto(base+'/?q=browsing',wait_until='networkidle')
+        page.get_by_role('button',name='Cards',exact=True).click()
+    finally:
+        if nojs: nojs.close()
+        with store.session() as db: db.query(Article).filter(Article.id.in_(ids)).delete(synchronize_session=False); db.commit()
+
+
 def main():
     OUTPUT.mkdir(parents=True,exist_ok=True)
     store=Database(OUTPUT/f'fixtures-{uuid.uuid4().hex}.db');store.migrate()
@@ -506,13 +591,14 @@ def main():
                     assert (old_item.status,old_item.attempts,old_item.input_tokens) == ('failed',3,987)
                 page.get_by_role('button',name='Cancel remaining',exact=True).click()
                 expect(page.locator('#update-jobs')).to_contain_text('cancelled')
+                review_browsing(page, browser, base, store, topic.id, fits, screenshot, engine)
                 with store.session() as db:
                     db.query(UpdateItem).delete();db.query(UpdateJob).delete();db.delete(db.get(Article,extra_id));db.commit()
                     db.delete(db.query(Category).filter_by(name='review-extra-'+engine).one());db.commit()
 
 
                 assert not errors, errors
-                results.append({'engine':engine,'widths':[320,375,390,768,1440],'flows':'save, RIS, login, no-op, comma keyword, dirty guard, manual edit, rollback, conflict, hide/restore, topic color, worker, dark, logout, saved search, RSS, comparison, mobile topic menu, controlled filters, bulk queue/pause/resume/progress, library transfer, legacy storage migration, explicit reading, collections and notes, search editing and ordering, topic conflicts, job diagnostics, exact bulk preview and selected-failure retry','page_errors':errors})
+                results.append({'engine':engine,'widths':[320,375,390,768,1440],'flows':'save, RIS, login, no-op, comma keyword, dirty guard, manual edit, rollback, conflict, hide/restore, topic color, worker, dark, logout, saved search, RSS, comparison, mobile topic menu, controlled filters, bulk queue/pause/resume/progress, library transfer, legacy storage migration, explicit reading, collections and notes, search editing and ordering, topic conflicts, job diagnostics, exact bulk preview and selected-failure retry, compact feed, removable filters, aligned four-paper comparison and no-JS reading','page_errors':errors})
                 browser.close()
                 # Reset editable fixture fields for the next engine.
                 with store.session() as db:
