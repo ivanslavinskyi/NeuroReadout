@@ -36,7 +36,7 @@ The tests never call the real model or data sources. Fixtures create temporary S
 - CSV formula protection, retired PDF endpoint, worker lock and sitemap failure preservation.
 - Pipeline continuation when a source fails.
 
-CI runs offline tests and dependency consistency checks on Linux and Windows. A separate Linux browser job runs the isolated acceptance flow in Chromium and WebKit. CI does not deploy or make paid API calls.
+CI runs offline tests and dependency consistency checks on Linux and Windows. A separate Ubuntu 24.04 browser job runs the isolated acceptance flow in Chromium and WebKit. Its OS image is pinned for compatibility with Playwright 1.58; update them together rather than relying on `ubuntu-latest`. CI does not deploy or make paid API calls.
 
 ## Browser checks
 

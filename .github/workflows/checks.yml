@@ -20,7 +20,8 @@ jobs:
       - run: python -m pytest -q
       - run: python -m pip check
   browser:
-    runs-on: ubuntu-latest
+    # Playwright 1.58 supports Ubuntu 24.04; ubuntu-latest can advance beyond it.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     env:
