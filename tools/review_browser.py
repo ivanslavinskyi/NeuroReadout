@@ -74,7 +74,12 @@ def main():
                 page.on('dialog', lambda d: d.accept() if accept_dialog[0] else d.dismiss())
                 def screenshot(name): page.screenshot(path=str(OUTPUT/f'{engine}-{name}.png'),full_page=False)
                 def fits(selector='html'):
-                    assert page.locator(selector).evaluate('(e)=>e.scrollWidth <= (e===document.documentElement?innerWidth:e.clientWidth)'),f'{engine}: overflow {selector}'
+                    if not page.locator(selector).evaluate('(e)=>e.scrollWidth <= (e===document.documentElement?innerWidth:e.clientWidth)'):
+                        overflowing = page.locator('body *').evaluate_all('''elements => elements.map(e => {
+                            const r = e.getBoundingClientRect();
+                            return {tag: e.tagName, id: e.id, class: e.className, left: r.left, right: r.right};
+                        }).filter(r => r.right > innerWidth || r.left < 0).slice(0, 20)''')
+                        raise AssertionError(f'{engine}: overflow {selector}: {overflowing}')
                 def admin_data():
                     return page.evaluate('(id)=>fetch("/api/admin/articles/"+id).then(r=>r.json())',article_id)
                 for width in (320,375,390,768,1440):
