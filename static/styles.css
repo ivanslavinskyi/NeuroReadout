@@ -840,6 +840,22 @@ dialog form {
   grid-column:1/-1;
 }
 
+.admin-filters, .paper-organization, .search-editor, #create-collection, .import-label {
+  margin-top:16px;
+}
+.paper-organization fieldset, .paper-organization label, .search-editor label, .admin-filters label {
+  min-width:0;
+}
+.paper-organization summary, .saved-search summary, .admin-filters summary {
+  cursor:pointer;
+}
+.paper-organization textarea, .import-label input, .results-toolbar select {
+  max-width:100%;
+}
+.import-label { display:block; }
+.import-label input { display:block; margin-top:8px; }
+.paper-organization fieldset { border:1px solid var(--border); border-radius:8px; }
+
 .editor-actions {
   padding:0 25px 25px;
   display:flex;

@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const $ = s => document.querySelector(s);
-  let csrf = '', offset = 0, total = 0, topics = [], current = null, topicId = null;
+  let csrf = '', offset = 0, total = 0, topics = [], current = null, topicId = null, topicRevision = null;
   let articleBaseline = '', topicBaseline = '', editorBusy = false, listVersion = 0, workerRunning = false, statusLoading = false;
   let automationDirty = false;
   const fingerprint = form => JSON.stringify(Array.from(new FormData(form).entries()));
@@ -54,7 +54,15 @@
   function signedOut() { csrf = ''; listVersion++; updateVersion++; $('#login-form').hidden = false; $('#admin-app').hidden = true; $('#logout').hidden = true; document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
   async function signedIn(data) {
     csrf = data.csrf_token; $('#login-form').hidden = true; $('#admin-app').hidden = false; $('#logout').hidden = false;
-    topics = await api('categories'); await loadArticles();
+    const parameters = new URLSearchParams(location.search);
+    for (const [key, value] of parameters) {
+      const field = $('#admin-search').elements[key];
+      if (key === 'category_id' && /^[1-9]\d{0,9}$/.test(value)) field.add(new Option('Topic #' + value, value));
+      if (field) field.value = value;
+    }
+    await Promise.all([loadArticles(), refreshTopics()]);
+    const articleId = parameters.get('article');
+    if (/^[1-9]\d{0,9}$/.test(articleId || '')) await openArticle(articleId);
   }
   $('#login-form').addEventListener('submit', event => { event.preventDefault(); guarded(event.submitter, async () => {
     const form = new FormData(event.target); const data = await api('login', 'POST', Object.fromEntries(form)); event.target.reset(); await signedIn(data);
@@ -68,6 +76,7 @@
   async function loadArticles() {
     const version = ++listVersion;
     const params = new URLSearchParams(new FormData($('#admin-search'))); params.set('offset', offset);
+    for (const [key, value] of [...params]) if (!value) params.delete(key);
     $('#admin-prev').disabled = true; $('#admin-next').disabled = true;
     const data = await api('articles?' + params); if (version !== listVersion) return; total = data.total;
     if (offset >= total && offset > 0) { offset = Math.max(0, Math.floor((total - 1) / 20) * 20); return loadArticles(); }
@@ -77,7 +86,8 @@
     if (!data.results.length) root.append(element('p', 'No articles match these filters.', 'muted'));
     for (const article of data.results) {
       const row = element('div', null, 'admin-row'), info = element('div');
-      info.append(element('h3', article.title), element('p', `${article.source} · ${article.ai_status} · ${article.topic_status || 'Not assessed'}${article.topic_override ? ' · Manual topics' : ''}${article.is_hidden ? ' · Hidden' : ''}${article.manual_edit ? ' · Manual content' : ''}${article.last_error ? ' · ' + article.last_error : ''}`));
+      info.append(element('h3', article.title), element('p', `#${article.id} · ${article.source} · Generation: ${article.ai_status} · ${article.topic_status || 'Not assessed'}${article.topic_override ? ' · Manual topics' : ''}${article.is_hidden ? ' · Hidden' : ''}${article.manual_edit ? ' · Manual content' : ''}${article.last_error ? ' · ' + article.last_error : ''}`));
+      info.append(element('p', article.in_collection ? 'Public collection' : article.collection_notice, 'small muted'));
       const button = element('button', 'Edit', 'secondary'); button.addEventListener('click', () => guarded(button, () => openArticle(article.id)));
       row.append(info, button); root.append(row);
     }
@@ -120,7 +130,7 @@
     $('[data-action="restore"]').hidden = !article.is_hidden;
     $('[data-action="retry"]').hidden = article.manual_edit;
   }
-  async function openArticle(id) { error('', '#article-error'); fillArticle(await api('articles/' + id)); $('#article-dialog').showModal(); }
+  async function openArticle(id) { if (!topics.length) await refreshTopics(); error('', '#article-error'); fillArticle(await api('articles/' + id)); $('#article-dialog').showModal(); }
   $('#article-form').addEventListener('submit', event => { event.preventDefault(); guarded(event.submitter, async () => {
     const values = Object.fromEntries(new FormData(event.target));
     const baseline = Object.fromEntries(JSON.parse(articleBaseline));
@@ -157,7 +167,7 @@
   }, '#article-error')));
   function closeEditor(id) {
     if (editorBusy) return;
-    const dirty = id === 'article-dialog' ? articleDirty() : topicDirty();
+    const dirty = id === 'article-dialog' ? articleDirty() : id === 'topic-dialog' ? topicDirty() : false;
     if (dirty && !window.confirm('Discard your unsaved changes?')) return;
     $('#' + id).close();
   }
@@ -170,8 +180,17 @@
     if (articleDirty() && !window.confirm('Discard edits and reload the saved version?')) return;
     guarded(event.target, async () => { fillArticle(await api('articles/' + current.id)); window.neuroNotice('Saved version loaded.'); }, '#article-error');
   });
+  async function refreshTopics() {
+    topics = await api('categories');
+    const select = $('#admin-category'), value = select.value;
+    select.replaceChildren();
+    for (const [id, name] of [['', 'All topics'], ...topics.map(t => [t.id, t.display_name])]) {
+      const option = element('option', name); option.value = id; select.append(option);
+    }
+    select.value = value;
+  }
   async function loadTopics() {
-    topics = await api('categories'); const root = $('#admin-topics'); root.replaceChildren();
+    await refreshTopics(); const root = $('#admin-topics'); root.replaceChildren();
     for (const topic of topics) {
       const row = element('div', null, 'admin-row'), info = element('div');
       info.append(element('h3', topic.display_name), element('p', `${topic.count} papers · Collection ${topic.is_active ? 'active' : 'paused'}`));
@@ -179,16 +198,23 @@
     }
   }
   function openTopic(topic = null) {
-    topicId = topic?.id || null; const form = $('#topic-form'); form.reset(); error('', '#topic-error');
+    topicId = topic?.id || null; topicRevision = topic?.revision ?? null; const form = $('#topic-form'); form.reset(); error('', '#topic-error');
     for (const key of ['name', 'display_name', 'search_queries', 'color', 'scope_definition', 'pubmed_queries', 'arxiv_queries']) form.elements[key].value = topic?.[key] || (key === 'color' ? '#3b82f6' : '');
     $('#effective-queries').textContent = topic ? 'Effective queries — PubMed: ' + topic.effective_pubmed_queries.join(' | ') + ' · arXiv: ' + topic.effective_arxiv_queries.join(' | ') : '';
     form.elements.is_active.checked = topic ? topic.is_active : true; form.elements.name.readOnly = !!topic;
+    $('#topic-reload').hidden = !topicId;
     topicBaseline = fingerprint(form);
     $('#topic-dialog').showModal();
   }
+  $('#topic-reload').addEventListener('click', () => guarded(null, async () => {
+    if (topicDirty() && !confirm('Discard your unsaved topic changes and reload?')) return;
+    await refreshTopics(); const topic = topics.find(t => t.id === topicId);
+    if (topic) openTopic(topic);
+  }, '#topic-error'));
   $('#new-topic').addEventListener('click', () => openTopic());
   $('#topic-form').addEventListener('submit', event => { event.preventDefault(); guarded(event.submitter, async () => {
     const payload = Object.fromEntries(new FormData(event.target)); payload.is_active = event.target.elements.is_active.checked;
+    if (topicId) payload.revision = topicRevision;
     await api(topicId ? 'categories/' + topicId : 'categories', topicId ? 'PUT' : 'POST', payload);
     $('#topic-dialog').close(); await loadTopics(); window.neuroNotice('Topic saved.');
   }, '#topic-error'); });
@@ -197,10 +223,9 @@
     if (statusLoading) return;
     statusLoading = true;
     try {
-    await loadUpdates();
-    const stats = await api('stats'), metrics = $('#status-metrics'); metrics.replaceChildren();
-    for (const [label, count] of [['Total articles', stats.total], ['Pending', stats.statuses.pending || 0], ['Ready', stats.statuses.ready || 0], ['Failed', stats.statuses.failed || 0]]) {
-      const node = element('div', label, 'panel metric'); node.append(element('strong', String(count))); metrics.append(node);
+    const [stats] = await Promise.all([api('stats'), loadUpdates()]), metrics = $('#status-metrics'); metrics.replaceChildren();
+    for (const [label, count, filter] of [['Total articles', stats.total, ''], ['Generation pending', stats.statuses.pending || 0, '?status=pending'], ['Generation ready', stats.statuses.ready || 0, '?status=ready'], ['Generation failed', stats.statuses.failed || 0, '?status=failed'], ['Public collection', stats.automation.public, '?publication=public']]) {
+      const node = element('a', label, 'panel metric'); node.href = '/admin' + filter; node.append(element('strong', String(count))); metrics.append(node);
     }
     $('#pipeline-settings').textContent = `${stats.model} · Up to ${stats.batch_limit} generations per run · ${stats.hidden} hidden papers`;
     $('#pipeline-settings').textContent += ' · ' + stats.aliases + ' preserved aliases · ' + stats.exhausted + ' exhausted content attempts';
@@ -336,8 +361,10 @@
         });
         actions.append(button);
       }
-      box.append(actions);
-      if (job.errors.length) { const details=element('details');details.open=expanded.has(String(job.id));details.append(element('summary','Item diagnostics (up to 10)'));for (const e of job.errors) details.append(element('p',`Paper ${e.article_id}: ${e.status} · ${e.error}`));box.append(details); }
+      const inspect = element('button', 'View all items', 'secondary');
+      inspect.type = 'button'; inspect.addEventListener('click', () => guarded(inspect, () => inspectJob(job.id)));
+      actions.append(inspect); box.append(actions);
+      if (job.errors.length) { const details=element('details');details.open=expanded.has(String(job.id));details.append(element('summary','Item diagnostics (up to 10)'));for (const e of job.errors) { const line = element('p'); line.append(articleLink(e.article_id), document.createTextNode(`: ${e.status} · ${e.error}`)); details.append(line); }box.append(details); }
       root.append(box);
     }
     if (focusedJob) {
@@ -346,6 +373,59 @@
       (target || box?.querySelector('h3'))?.focus({preventScroll:true});
     }
   }
+  function articleLink(id) {
+    const link = element('a', 'Paper ' + id); link.href = '/admin?article=' + id;
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault(); guarded(null, () => openArticle(id));
+    });
+    return link;
+  }
+  let inspectedJob = null, itemOffset = 0, itemVersion = 0, historyOffset = 0, historyVersion = 0;
+  async function inspectJob(id) {
+    inspectedJob = id; itemOffset = 0; $('#job-item-status').value = '';
+    $('#job-diagnostics').hidden = false; await loadJobItems();
+    $('#job-diagnostics').scrollIntoView({block:'start'}); $('#job-diagnostics-title').focus({preventScroll:true});
+  }
+  async function loadJobItems() {
+    if (inspectedJob === null) return;
+    const version = ++itemVersion;
+    $('#job-items-prev').disabled = true; $('#job-items-next').disabled = true;
+    const params = new URLSearchParams({status:$('#job-item-status').value, offset:itemOffset});
+    const data = await api(`updates/${inspectedJob}/items?${params}`); if (version !== itemVersion) return;
+    $('#job-diagnostics-title').textContent = `Update #${data.job.id} · ${data.job.status}`;
+    $('#job-item-count').textContent = `${data.total} matching items · Showing ${data.total ? itemOffset+1 : 0}–${Math.min(itemOffset+50,data.total)}`;
+    const root = $('#job-items'); root.replaceChildren();
+    for (const item of data.results) {
+      const row = element('div', null, 'admin-row'), info = element('div');
+      info.append(articleLink(item.article_id), element('p', `${item.status} · ${item.attempts} attempts · ${item.input_tokens} input / ${item.output_tokens} output tokens`));
+      if (item.error) info.append(element('p', item.error, 'error'));
+      row.append(info); root.append(row);
+    }
+    $('#job-items-prev').disabled = itemOffset === 0;
+    $('#job-items-next').disabled = itemOffset + 50 >= data.total;
+  }
+  $('#job-item-status').addEventListener('change', () => { itemOffset = 0; guarded(null, loadJobItems); });
+  $('#job-items-prev').addEventListener('click', () => { itemOffset = Math.max(0,itemOffset-50); guarded(null,loadJobItems); });
+  $('#job-items-next').addEventListener('click', () => { itemOffset += 50; guarded(null,loadJobItems); });
+  $('#job-items-refresh').addEventListener('click', event => guarded(event.target,loadJobItems));
+  async function loadHistory() {
+    const version = ++historyVersion;
+    $('#history-prev').disabled = true; $('#history-next').disabled = true;
+    const data = await api('updates/history?offset=' + historyOffset); if (version !== historyVersion) return;
+    const root = $('#job-history'); root.replaceChildren();
+    for (const job of data.results) {
+      const row = element('div', null, 'admin-row');
+      row.append(element('p', `Update #${job.id} · ${job.status} · ${job.created_at} UTC · ${job.processed}/${job.total}`));
+      const button = element('button', 'View items', 'secondary'); button.type = 'button';
+      button.addEventListener('click', () => guarded(button, () => inspectJob(job.id))); row.append(button); root.append(row);
+    }
+    $('#history-count').textContent = `${data.total} jobs · Showing ${data.total ? historyOffset+1 : 0}–${Math.min(historyOffset+20,data.total)}`;
+    $('#history-prev').disabled = historyOffset === 0; $('#history-next').disabled = historyOffset+20 >= data.total;
+  }
+  $('#load-history').addEventListener('click', event => { historyOffset = 0; guarded(event.target, loadHistory); });
+  $('#history-prev').addEventListener('click', () => { historyOffset = Math.max(0,historyOffset-20); guarded(null,loadHistory); });
+  $('#history-next').addEventListener('click', () => { historyOffset += 20; guarded(null,loadHistory); });
   $('#update-form [name=category_id]').addEventListener('change',()=>guarded(null,loadUpdates,'#update-error'));
   $('#update-form [name=source]').addEventListener('change',()=>guarded(null,loadUpdates,'#update-error'));
   $('#update-form [name=before_id]').addEventListener('change',()=>guarded(null,loadUpdates,'#update-error'));

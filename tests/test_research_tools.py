@@ -99,7 +99,7 @@ def test_structured_fields_edit_and_rollback(admin,store,article,generated):
 
 def test_topic_color_is_used_and_validated(published_article, admin,client,store,article):
     topic=admin.get('/api/admin/categories').json()[0]
-    payload={k:topic[k] for k in ('name','display_name','search_queries','color','is_active')}
+    payload={k:topic[k] for k in ('revision','name','display_name','search_queries','color','is_active')}
     payload['color']='#000000'
     assert admin.put(f"/api/admin/categories/{topic['id']}",json=payload).status_code==200
     css=client.get('/topic-colors.css')

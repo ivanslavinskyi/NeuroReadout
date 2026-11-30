@@ -22,6 +22,7 @@ class Category(Base):
     arxiv_queries = Column(Text, default='', nullable=False)
     color = Column(String, default='#3b82f6', nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
+    revision = Column(Integer, default=0, nullable=False)
     created_at = Column(DateTime, default=utcnow)
 
 class Article(Base):
@@ -198,7 +199,7 @@ class Database:
 
     def check(self):
         with self.engine.connect() as connection:
-            if connection.exec_driver_sql('PRAGMA user_version').scalar() != 8:
+            if connection.exec_driver_sql('PRAGMA user_version').scalar() != 9:
                 raise RuntimeError('Run python init_db.py before starting the application')
 
     def migrate(self):
@@ -210,12 +211,12 @@ class Database:
             connection.exec_driver_sql('BEGIN IMMEDIATE')
             try:
                 version = connection.exec_driver_sql('PRAGMA user_version').scalar()
-                if version > 8:
+                if version > 9:
                     raise RuntimeError('Database is newer than this application')
-                if version == 8:
+                if version == 9:
                     connection.rollback()
                     return
-                if version in (2, 3, 4, 5, 6, 7):
+                if version in (2, 3, 4, 5, 6, 7, 8):
                     if version == 2:
                         self._migrate_v3(connection)
                     if version < 4:
@@ -226,7 +227,9 @@ class Database:
                         self._migrate_v6(connection)
                     if version < 7:
                         self._migrate_v7(connection)
-                    self._migrate_v8(connection)
+                    if version < 8:
+                        self._migrate_v8(connection)
+                    self._migrate_v9(connection)
                     connection.commit()
                     return
                 Base.metadata.create_all(connection)
@@ -259,6 +262,7 @@ class Database:
                 self._migrate_v6(connection)
                 self._migrate_v7(connection)
                 self._migrate_v8(connection)
+                self._migrate_v9(connection)
                 connection.commit()
             except Exception:
                 connection.rollback()
@@ -358,6 +362,18 @@ class Database:
         connection.exec_driver_sql("UPDATE source_cursors SET checked_at=date(checked_at), window_end=CASE WHEN window_end IS NULL THEN NULL ELSE date(window_end) END, offset=0, snapshot=NULL")
         connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_article_source_created ON articles(source_created_at DESC,id DESC)')
         connection.exec_driver_sql('PRAGMA user_version=8')
+
+    @staticmethod
+    def _migrate_v9(connection):
+        columns = {c['name'] for c in inspect(connection).get_columns('categories')}
+        if 'revision' not in columns:
+            connection.exec_driver_sql('ALTER TABLE categories ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
+        connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_canonical_doi_source ON articles(doi_key,source) WHERE duplicate_of IS NULL')
+        connection.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_public_membership ON articles(is_hidden,duplicate_of,json_extract(coalesce(topic_override,ai_content),'$.topic_status'),content_version,doi_key,source) WHERE ai_content IS NOT NULL AND ai_content != ''")
+        connection.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_public_doi ON articles(doi_key,is_hidden,duplicate_of,json_extract(coalesce(topic_override,ai_content),'$.topic_status'),content_version,source) WHERE ai_content IS NOT NULL AND ai_content != ''")
+        connection.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_topic_status ON articles(duplicate_of,coalesce(json_extract(coalesce(topic_override,ai_content),'$.topic_status'),'unassessed'))")
+        connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_processing_queue ON articles(is_hidden,duplicate_of,attempts,manual_edit,regenerate_requested,ai_status,doi_key,source)')
+        connection.exec_driver_sql('PRAGMA user_version=9')
 
 database = Database(Settings.from_env().database_path)
 SessionLocal = database.session

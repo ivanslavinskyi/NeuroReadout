@@ -15,12 +15,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, ConfigDict, field_validator
-from sqlalchemy import func, delete
+from sqlalchemy import func, delete, or_
 from sqlalchemy.exc import IntegrityError
 
 from config import Settings, ROOT
 from source_refresh import needs_source_refresh
-from database import Database, Article, Category, AdminSession, PipelineRun, UpdateJob, input_digest
+from database import Database, Article, Category, AdminSession, PipelineRun, UpdateJob, UpdateItem, input_digest
 from middleware import RequestBodyLimit
 from auth import COOKIE, current_admin, login, csrf_token, token_hash
 from content import ArticleContent, RESEARCH_FIELDS, content_for, public_article, path_for, indexable, citation_authors, remember_content, restore_content
@@ -30,7 +30,7 @@ from queries import Filters, article_query, citation, csv_cell
 
 from taxonomy import FACETS, DEFINITIONS, FILTER_FACETS, FOLLOW_FIELDS
 import bulk
-from topics import policy, policy_version, visibility, effective, validate_topics, sync_category, counts as topic_counts, DEFINITIONS as TOPIC_DEFINITIONS
+from topics import policy, policy_version, visibility, effective, validate_topics, sync_category, DEFINITIONS as TOPIC_DEFINITIONS
 from source_queries import collection_queries
 from automation_config import Options as AutomationOptions, read_options, save_options
 from relevance import RELATION_RULES
@@ -43,6 +43,7 @@ class LoginForm(BaseModel):
 
 class CategoryForm(BaseModel):
     model_config = ConfigDict(extra='forbid')
+    revision: int | None = Field(None, ge=0)
     name: str = Field(min_length=1, max_length=60, pattern=r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
     display_name: str = Field(min_length=1, max_length=120)
     search_queries: str = Field(max_length=2000)
@@ -156,12 +157,15 @@ def create_app(settings=None, db_store=None):
         return templates.TemplateResponse(request=request, name=name, context=context)
 
     def categories(db):
+        from topics import collection_counts
+        totals = collection_counts(db)
         return [dict(id=c.id, name=c.name, display_name=c.display_name, color=c.color,
+                     revision=c.revision,
                      is_active=c.is_active, search_queries=c.search_queries,
                      scope_definition=c.scope_definition or TOPIC_DEFINITIONS.get(c.name, c.display_name),
                      pubmed_queries=c.pubmed_queries, arxiv_queries=c.arxiv_queries,
                      effective_pubmed_queries=collection_queries(c,'PubMed'), effective_arxiv_queries=collection_queries(c,'arXiv'),
-                     count=article_query(db, Filters(category_id=c.id)).order_by(None).count())
+                     count=totals.get(c.name, 0))
                 for c in db.query(Category).order_by(Category.id)]
 
     def get_public(db, article_id):
@@ -200,7 +204,9 @@ def create_app(settings=None, db_store=None):
         title = f'{topic.display_name} — NeuroReadout' if topic else 'NeuroReadout — Neuroscience research, made readable'
         topic_list = categories(db)
         follow_query = urlencode(filters.model_dump(include=FOLLOW_FIELDS, exclude_defaults=True, exclude_none=True))
+        saved_query = urlencode(filters.model_dump(include=FOLLOW_FIELDS | {'order', 'sort_by'}, exclude_defaults=True, exclude_none=True))
         return render(request, 'feed.html', title=title, topic=topic, filters=filters, total=total,
+                      saved_query=saved_query,
                       follow_query=follow_query, follow_name=' · '.join(filter(None, [filters.q or filters.keyword, topic.display_name if topic else next((c['display_name'] for c in topic_list if c['id'] == filters.category_id), ''), filters.source])) or 'All research',
                       articles=[public_article(a) for a in rows], categories=topic_list, noindex=filtered,
                       prev=page_link(max(0, filters.offset-filters.limit)) if filters.offset else None,
@@ -245,8 +251,9 @@ def create_app(settings=None, db_store=None):
         return Response(rss_document(rows, settings.site_url, urlencode(params), label), media_type='application/rss+xml', headers={'X-Robots-Tag': 'noindex'})
 
     @app.get('/searches/', response_class=HTMLResponse)
-    def saved_searches(request: Request):
-        return render(request, 'searches.html', title='Saved searches — NeuroReadout', noindex=True)
+    def saved_searches(request: Request, db=Depends(get_db)):
+        return render(request, 'searches.html', title='Saved searches — NeuroReadout', noindex=True,
+                      search_topics=db.query(Category).order_by(Category.display_name).all())
 
     @app.get('/compare/', response_class=HTMLResponse)
     def compare(request: Request, ids: str = Query('', max_length=100), db=Depends(get_db)):
@@ -373,20 +380,24 @@ def create_app(settings=None, db_store=None):
         return categories(db)
 
     def save_category(form, db, category_id=None):
+        db.connection().exec_driver_sql('BEGIN IMMEDIATE')
         category = db.get(Category, category_id) if category_id else Category()
         if not category:
             raise HTTPException(404, 'Topic not found')
         if category_id and form.name != category.name:
             raise HTTPException(422, 'Topic URL is stable; create a new topic to use another slug')
-        for key, value in form.model_dump(exclude_unset=bool(category_id)).items():
+        if category_id and form.revision != category.revision:
+            raise HTTPException(409, 'Topic changed. Reload the saved version before saving. Your edits have not been applied.')
+        for key, value in form.model_dump(exclude={'revision'}, exclude_unset=bool(category_id)).items():
             setattr(category, key, value)
+        category.revision = category.revision + 1 if category_id else 0
         db.add(category)
         try:
             db.commit()
         except IntegrityError:
             db.rollback()
             raise HTTPException(409, 'This topic slug already exists')
-        return {'id': category.id}
+        return {'id': category.id, 'revision': category.revision}
 
     @app.post('/api/admin/categories', dependencies=[Depends(current_admin)])
     def new_category(form: CategoryForm, db=Depends(get_db)):
@@ -410,8 +421,38 @@ def create_app(settings=None, db_store=None):
                     discovery_queries=json.loads(article.discovery_queries or '[]'))
 
     @app.get('/api/admin/articles', dependencies=[Depends(current_admin)])
-    def admin_articles(q: str = Query('', max_length=200), status: Literal['', 'pending', 'ready', 'failed', 'hidden'] = '', topic_status: Literal['','unassessed','matched','out_of_scope','insufficient_information']='', offset: int = Query(0, ge=0), db=Depends(get_db)):
-        query = article_query(db, Filters(q=q, sort_by='id'), public=False).filter(Article.duplicate_of.is_(None))
+    def admin_articles(q: str = Query('', max_length=200), status: Literal['', 'pending', 'ready', 'failed', 'hidden'] = '', topic_status: Literal['','unassessed','matched','out_of_scope','insufficient_information']='',
+                       identifier: str = Query('', max_length=300), category_id: int | None = Query(None, ge=1),
+                       source: Literal['', 'PubMed', 'arXiv'] = '',
+                       publication: Literal['', 'public', 'excluded', 'legacy'] = '',
+                       protection: Literal['', 'content', 'metadata', 'topics', 'automatic'] = '',
+                       has_error: Literal['', 'yes'] = '',
+                       date_from: date | None = None, date_to: date | None = None,
+                       offset: int = Query(0, ge=0), db=Depends(get_db)):
+        query = article_query(db, Filters(q=q, sort_by='id', category_id=category_id, source=source), public=False).filter(Article.duplicate_of.is_(None))
+        if identifier.strip():
+            from work_identity import normalize_doi
+            value = identifier.strip()
+            doi = normalize_doi(value)
+            if doi:
+                query = query.filter(Article.doi_key == doi)
+            elif value.isascii() and value.isdigit() and len(value) <= 10:
+                query = query.filter(or_(Article.id == int(value), Article.source_id == value))
+            else:
+                query = query.filter(Article.source_id == re.sub(r'v\d+$', '', value.removeprefix('arXiv:').strip()))
+        if date_from and date_to and date_from > date_to:
+            raise HTTPException(422, 'The start date must not be after the end date')
+        if date_from: query = query.filter(Article.publication_date >= date_from)
+        if date_to: query = query.filter(Article.publication_date <= date_to)
+        from content import CONTENT_VERSION
+        if publication == 'public': query = query.filter(visibility())
+        if publication == 'excluded': query = query.filter(~visibility())
+        if publication == 'legacy': query = query.filter(Article.content_version < CONTENT_VERSION)
+        if protection == 'content': query = query.filter(Article.manual_edit.is_(True))
+        if protection == 'metadata': query = query.filter(Article.manual_metadata.is_(True))
+        if protection == 'topics': query = query.filter(Article.topic_override.is_not(None))
+        if protection == 'automatic': query = query.filter(Article.manual_edit.is_(False), Article.manual_metadata.is_(False), Article.topic_override.is_(None))
+        if has_error: query = query.filter(Article.last_error.is_not(None), Article.last_error != '')
         if status == 'hidden':
             query = query.filter(Article.is_hidden.is_(True))
         elif status:
@@ -589,14 +630,15 @@ def create_app(settings=None, db_store=None):
         from locking import pipeline_is_running
         from automation import status as automation_status
         rows = db.query(PipelineRun).order_by(PipelineRun.id.desc()).limit(10).all()
+        automatic = automation_status(db, settings)
         return dict(total=db.query(Article).filter(Article.duplicate_of.is_(None)).count(),
                     aliases=db.query(Article).filter(Article.duplicate_of.is_not(None)).count(),
                     hidden=db.query(Article).filter_by(is_hidden=True, duplicate_of=None).count(),
                     exhausted=db.query(Article).filter(Article.duplicate_of.is_(None), Article.ai_status == 'failed', Article.attempts >= 3).count(),
                     worker_running=pipeline_is_running(db_store.path.with_suffix('.pipeline.lock')),
                     statuses=dict(db.query(Article.ai_status, func.count(Article.id)).filter(Article.duplicate_of.is_(None)).group_by(Article.ai_status).all()),
-                    model=settings.model, batch_limit=read_options(db, settings).batch_limit, automation=automation_status(db, settings),
-                    topics=topic_counts(db), topic_policy_version=policy_version(policy(db)),
+                    model=settings.model, batch_limit=read_options(db, settings).batch_limit, automation=automatic,
+                    topics=automatic['topics'], topic_policy_version=policy_version(policy(db)),
                     runs=[dict(id=r.id, started_at=r.started_at, finished_at=r.finished_at, status=r.status, detail=json.loads(r.detail)) for r in rows])
 
     @app.get('/api/admin/automation', dependencies=[Depends(current_admin)])
@@ -623,6 +665,26 @@ def create_app(settings=None, db_store=None):
             return bulk.job_data(db,job)
         except bulk.JobConflict as exc: raise HTTPException(409,str(exc))
         except ValueError as exc: raise HTTPException(422,str(exc))
+
+    @app.get('/api/admin/updates/history', dependencies=[Depends(current_admin)])
+    def update_history(offset: int = Query(0, ge=0), db=Depends(get_db)):
+        query = db.query(UpdateJob).order_by(UpdateJob.id.desc())
+        return dict(total=query.order_by(None).count(), offset=offset,
+                    results=[bulk.job_data(db, job) for job in query.offset(offset).limit(20)])
+
+    @app.get('/api/admin/updates/{job_id}/items', dependencies=[Depends(current_admin)])
+    def update_items(job_id: int, status: Literal['', 'pending', 'running', 'succeeded', 'failed', 'skipped', 'cancelled'] = '',
+                     offset: int = Query(0, ge=0), db=Depends(get_db)):
+        job = db.get(UpdateJob, job_id)
+        if not job: raise HTTPException(404, 'Update job not found')
+        query = db.query(UpdateItem).filter_by(job_id=job_id)
+        if status: query = query.filter_by(status=status)
+        return dict(job=bulk.job_data(db, job), total=query.count(), offset=offset,
+                    results=[dict(article_id=item.article_id, position=item.position, status=item.status,
+                                  attempts=item.attempts, error=item.last_error,
+                                  input_tokens=item.input_tokens, output_tokens=item.output_tokens,
+                                  started_at=item.started_at, finished_at=item.finished_at)
+                             for item in query.order_by(UpdateItem.position).offset(offset).limit(50)])
 
     @app.post('/api/admin/updates/{job_id}', dependencies=[Depends(current_admin)])
     def change_update(job_id: int, form: UpdateControl, db=Depends(get_db)):

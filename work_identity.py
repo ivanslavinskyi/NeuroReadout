@@ -1,7 +1,7 @@
 """Exact DOI links preserve source records; no title similarity or destructive merges."""
 import re
 from urllib.parse import unquote
-from sqlalchemy import and_, or_, case, select, func
+from sqlalchemy import and_, or_, case, select, func, literal_column
 from sqlalchemy.orm import aliased, object_session
 
 
@@ -21,7 +21,7 @@ def base_public(row):
     from content import CONTENT_VERSION
     return and_(row.is_hidden.is_(False), row.duplicate_of.is_(None),
                 row.content_version >= CONTENT_VERSION, row.ai_content.is_not(None), row.ai_content != '',
-                func.json_extract(func.coalesce(row.topic_override, row.ai_content), '$.topic_status') == 'matched')
+                func.json_extract(func.coalesce(row.topic_override, row.ai_content), literal_column("'$.topic_status'")) == 'matched')
 
 
 def unambiguous_doi():
@@ -36,7 +36,7 @@ def unambiguous_doi():
 def public_representative():
     from database import Article
     peer = aliased(Article)
-    return or_(~unambiguous_doi(), ~select(peer.id).where(peer.doi_key == Article.doi_key,
+    return or_(Article.doi_key.is_(None), ~unambiguous_doi(), ~select(peer.id).where(peer.doi_key == Article.doi_key,
         peer.source != Article.source, preferred(peer, Article), base_public(peer)).correlate(Article).exists())
 
 

@@ -204,6 +204,8 @@ def test_schema7_migration_preserves_content_and_cursors(store, published_articl
         connection.exec_driver_sql('DROP TABLE automation_budgets')
         connection.exec_driver_sql('DROP TABLE automation_config')
         connection.exec_driver_sql('DROP INDEX ix_article_doi')
+        for name in ['ix_canonical_doi_source','ix_public_membership','ix_public_doi','ix_processing_queue']:
+            connection.exec_driver_sql(f'DROP INDEX IF EXISTS {name}')
         connection.exec_driver_sql('ALTER TABLE articles DROP COLUMN doi_key')
         connection.exec_driver_sql('PRAGMA user_version=6')
     store.migrate(); store.migrate(); store.check()

@@ -76,7 +76,7 @@ def test_ex_vivo_filter_and_missing_values_are_visible(client, store, article, g
     assert client.get('/api/articles?study_system=ex_vivo').json()['total'] == 1
     assert client.get('/api/articles?study_system=animal').json()['total'] == 0
     page = client.get(f'/compare/?ids={article}').text
-    assert 'Not reported in the available source text' in page
+    assert 'Not available in this summary' in page
     assert 'Isolated tissues / organs ex vivo' in page
 
 

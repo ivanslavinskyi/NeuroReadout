@@ -62,7 +62,7 @@ Failed regeneration keeps an existing usable summary visible. A new pending reco
 
 ## Migration
 
-`Database.migrate()` runs explicitly, under `BEGIN IMMEDIATE`, and records `PRAGMA user_version=7`. Startup only checks this version. It does not create topics, administrator accounts or reassign uncategorized articles.
+`Database.migrate()` runs explicitly, under `BEGIN IMMEDIATE`, and records `PRAGMA user_version=9`. Startup only checks this version. It does not create topics, administrator accounts or reassign uncategorized articles.
 
 The migration adds fields and indexes, initializes existing nonempty summaries as ready, generates stable slugs and builds FTS5. Source IDs are extracted from recognized PubMed/arXiv URLs. arXiv version suffixes are normalized. For a repeated source identity, the earliest ID remains canonical and every other record is retained as an alias; no title similarity matching or row deletion occurs. Future ingestion updates the canonical record from the source.
 
@@ -77,6 +77,10 @@ A partial unique index enforces `(source, source_id)` for canonical records. For
 FTS5 indexes the original title and generated headline, abstract, summary and keywords through insert/update/delete triggers. An external-content view combines both titles without storing another copy. AI/manual headline changes update the index. Search terms are tokenized and quoted, then passed as a bound MATCH parameter. Queries combine all tokens. Source/topic filters and date/ID ordering are applied in SQL; ID is the stable tie-breaker.
 
 Public feed, topics, details and information pages are rendered on the server. Untrusted text is autoescaped; JavaScript builds dynamic nodes with `textContent`. JSON-LD uses Jinja's safe JSON serializer, not model-authored markup. Source links are restricted to HTTP(S) schemes. The API serves current database state; there is no public HTML cache requiring invalidation.
+
+Topic counts use one grouped public-membership query rather than repeating the complete visibility query per category. Schema 9 adds indexes for canonical DOI groups and public visibility, including a DOI-leading index for correlated peer checks. Counts are computed from current data, without a cache requiring invalidation. Topic updates, like article updates, use `BEGIN IMMEDIATE` plus a client revision; stale or missing revisions receive HTTP 409.
+
+The browser workspace uses one versioned `neuro-workspace-v1` value for the library, searches and collections. `workspace.js` reads legacy `neuro-library-v2` and `neuro-searches-v1` values when no new workspace exists; legacy keys are retained. Successful edits commit the complete validated workspace in one local-storage write. JSON imports validate limits and merge before writing. Comparison and theme preferences remain separate. See `AUDIT_IMPLEMENTATION.md` for limits and merge rules.
 
 ## URLs and sitemap
 

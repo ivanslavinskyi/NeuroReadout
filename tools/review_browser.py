@@ -31,6 +31,112 @@ CONTENT = dict(topic_status='matched', primary_topic='imaging', topic_ids=['imag
 CONTENT = ArticleContent.model_validate(CONTENT).model_dump()
 
 
+def review_workspace(page, context, base, article_id, fits, screenshot):
+    # Upgrade existing browser data, then transfer it through a real downloaded file.
+    page.evaluate("""id => {
+      localStorage.removeItem('neuro-workspace-v1');
+      localStorage.setItem('neuro-library-v2', JSON.stringify({[id]:{saved:true,read:false}}));
+      localStorage.setItem('neuro-searches-v1', JSON.stringify([{name:'Ordered search',query:'method=behavioral_testing&sort_by=id&order=asc'}]));
+    }""", str(article_id))
+    article = context.request.get(base+f'/api/articles/{article_id}').json()
+    page.goto(base+article['path'], wait_until='networkidle')
+    state = page.evaluate("JSON.parse(localStorage.getItem('neuro-workspace-v1'))")
+    assert not state['library'][str(article_id)]['read'] and state['library'][str(article_id)]['viewed_at']
+    page.get_by_role('button', name='Mark read', exact=True).click()
+    expect(page.locator('.read-button')).to_have_text('Read ✓')
+    page.goto(base+'/library/', wait_until='networkidle')
+    page.get_by_text('Manage collections', exact=True).click()
+    page.locator('#create-collection [name=name]').fill('Thesis review')
+    page.get_by_role('button', name='Create collection', exact=True).click()
+    page.locator('.paper-organization summary').click()
+    page.locator('.paper-organization [name=collection]').check()
+    page.locator('.paper-organization [name=note]').fill('Verify the reported effect in the original paper.')
+    page.get_by_role('button', name='Save organization', exact=True).click()
+    page.locator('#library-collection').select_option('Thesis review')
+    expect(page.locator('#library-grid .article-card')).to_have_count(1)
+    for width in (320,375,390,768,1440):
+        page.set_viewport_size({'width':width,'height':780}); fits()
+    page.set_viewport_size({'width':320,'height':780})
+    page.get_by_text('Back up or transfer your library', exact=True).click()
+    with page.expect_download() as download: page.locator('#backup-library').click()
+    backup = Path(download.value.path()).read_bytes()
+    document = json.loads(backup)
+    assert document['library'][str(article_id)]['collections'] == ['Thesis review']
+    before = page.evaluate("localStorage.getItem('neuro-workspace-v1')")
+    bad = dict(document, version=999)
+    page.locator('#import-library').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':json.dumps(bad).encode()})
+    expect(page.locator('#import-preview')).to_contain_text('Invalid')
+    expect(page.locator('#confirm-import')).to_be_hidden()
+    assert page.evaluate("localStorage.getItem('neuro-workspace-v1')") == before
+    page.evaluate("localStorage.clear()")
+    page.reload(wait_until='networkidle')
+    page.get_by_text('Back up or transfer your library', exact=True).click()
+    page.locator('#import-library').set_input_files({'name':'library.json','mimeType':'application/json','buffer':backup})
+    expect(page.locator('#confirm-import')).to_be_visible()
+    expect(page.locator('#library-grid .article-card')).to_have_count(0)
+    page.locator('#confirm-import').click()
+    expect(page.locator('#library-grid .article-card')).to_have_count(1)
+    restored = page.evaluate("JSON.parse(localStorage.getItem('neuro-workspace-v1'))")
+    assert restored['library'][str(article_id)] == document['library'][str(article_id)]
+    # A repeated import is idempotent and cannot erase an existing note.
+    page.evaluate("id => window.neuroStore.update(s => {s.library[id].note='New local note';})", str(article_id))
+    page.locator('#import-library').set_input_files({'name':'library.json','mimeType':'application/json','buffer':backup})
+    expect(page.locator('#confirm-import')).to_be_visible(); page.locator('#confirm-import').click()
+    assert page.evaluate("id => window.neuroStore.read().library[id].note", str(article_id)) == 'New local note'
+    expect(page.locator('#library-grid .article-card')).to_have_count(1)
+    fits(); screenshot('15-library-transfer')
+    page.goto(base+'/searches/', wait_until='networkidle')
+    expect(page.locator('.saved-search')).to_have_count(1)
+    results = page.get_by_role('link', name='Open results', exact=True).get_attribute('href')
+    assert 'sort_by=id' in results and 'order=asc' in results
+    rss = page.get_by_role('link', name='RSS feed', exact=True).get_attribute('href')
+    assert 'sort_by' not in rss and 'order' not in rss
+    page.locator('.saved-search summary').click()
+    page.locator('.search-editor [name=name]').fill('My edited search')
+    page.locator('.search-editor [name=order]').select_option('desc')
+    page.get_by_role('button', name='Save changes', exact=True).click()
+    expect(page.locator('.saved-search h2')).to_have_text('My edited search')
+    expect(page.get_by_role('link', name='Open results', exact=True)).to_have_attribute('href', re.compile('.*order=desc.*'))
+    page.get_by_role('button', name='Duplicate', exact=True).click()
+    expect(page.locator('.saved-search')).to_have_count(2)
+    page.get_by_role('button', name='Remove', exact=True).last.click()
+    expect(page.locator('.saved-search')).to_have_count(1)
+    fits(); screenshot('16-search-editor')
+    page.goto(base+'/admin', wait_until='networkidle')
+    page.locator('[data-tab=topics]').click(); page.locator('#admin-topics button').first.click()
+    page.locator('#topic-form [name=display_name]').fill('Unsaved local name')
+    result = page.evaluate("""async () => {
+      const session=await fetch('/api/admin/session').then(r=>r.json());
+      const [topic]=await fetch('/api/admin/categories').then(r=>r.json());
+      const payload={revision:topic.revision,name:topic.name,display_name:'Changed in another tab',search_queries:topic.search_queries};
+      return (await fetch('/api/admin/categories/'+topic.id,{method:'PUT',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf_token,'X-Requested-With':'NeuroReadout'},body:JSON.stringify(payload)})).status;
+    }""")
+    assert result == 200
+    page.get_by_role('button', name='Save topic', exact=True).click()
+    expect(page.locator('#topic-error')).to_contain_text('Topic changed')
+    expect(page.locator('#topic-form [name=display_name]')).to_have_value('Unsaved local name')
+    page.locator('#topic-reload').click()
+    expect(page.locator('#topic-form [name=display_name]')).to_have_value('Changed in another tab')
+    page.locator('[data-close=topic-dialog]').click()
+    page.locator('[data-tab=articles]').click()
+    page.locator('.admin-filters summary').click()
+    page.locator('#admin-search [name=identifier]').fill(str(article_id))
+    page.get_by_role('button', name='Apply filters', exact=True).click()
+    expect(page.locator('#admin-articles .admin-row')).to_have_count(1)
+    fits(); screenshot('17-admin-filters')
+    page.locator('[data-tab=status]').click()
+    page.get_by_role('button', name='View all items', exact=True).first.click()
+    expect(page.locator('#job-items .admin-row')).to_have_count(1)
+    page.locator('#job-item-status').select_option('failed')
+    expect(page.locator('#job-item-count')).to_contain_text('0 matching items')
+    page.locator('#job-item-status').select_option('succeeded')
+    expect(page.locator('#job-items .admin-row')).to_have_count(1)
+    fits(); screenshot('18-job-diagnostics')
+    page.locator('#job-items a').click()
+    expect(page.locator('#article-dialog')).to_be_visible()
+    page.locator('[data-close=article-dialog]').click()
+
+
 def main():
     OUTPUT.mkdir(parents=True,exist_ok=True)
     store=Database(OUTPUT/f'fixtures-{uuid.uuid4().hex}.db');store.migrate()
@@ -106,14 +212,14 @@ def main():
                 page.locator('[name=username]').fill('reviewer');page.locator('[name=password]').fill(PASSWORD)
                 page.get_by_role('button',name='Sign in',exact=True).click()
                 expect(page.locator('#admin-articles .admin-row')).to_have_count(1);fits();screenshot('04-admin')
-                page.locator('#admin-search button').click();expect(page.locator('#admin-results')).to_contain_text('1 articles')
+                page.get_by_role('button',name='Search',exact=True).click();expect(page.locator('#admin-results')).to_contain_text('1 articles')
                 expect(page.locator('#admin-query')).to_be_enabled()
-                page.locator('#admin-query').fill('cognition');page.locator('#admin-search button').click()
+                page.locator('#admin-query').fill('cognition');page.get_by_role('button',name='Search',exact=True).click()
                 expect(page.locator('#admin-articles .admin-row')).to_have_count(1)
                 page.locator('#admin-query').fill('');page.locator('#admin-search [name=status]').select_option('failed')
-                page.locator('#admin-search button').click();expect(page.locator('#admin-articles')).to_contain_text('No articles')
+                page.get_by_role('button',name='Search',exact=True).click();expect(page.locator('#admin-articles')).to_contain_text('No articles')
                 expect(page.locator('#admin-query')).to_be_enabled()
-                page.locator('#admin-search [name=status]').select_option('');page.locator('#admin-search button').click()
+                page.locator('#admin-search [name=status]').select_option('');page.get_by_role('button',name='Search',exact=True).click()
                 expect(page.locator('#admin-articles .admin-row')).to_have_count(1)
                 page.locator('#admin-articles button').click();expect(page.locator('#article-dialog')).to_be_visible();fits('#article-dialog')
                 before=admin_data();page.get_by_role('button',name='Save changes',exact=True).click()
@@ -184,7 +290,8 @@ def main():
                   };
                 }""")
                 page.locator('[data-tab=status]').click()
-                expect(page.locator('#status-metrics .metric')).to_have_count(4,timeout=20000)
+                expect(page.locator('#status-metrics .metric')).to_have_count(5,timeout=20000)
+                expect(page.locator('#status-metrics a').filter(has_text='Public collection')).to_have_attribute('href','/admin?publication=public')
                 expect(page.locator('#update-corpus')).to_contain_text('current',timeout=20000)
                 assert page.evaluate('statusProbe.maximum')==1, 'Overlapping status polls'
                 page.evaluate('statusProbe.restore()');fits()
@@ -261,7 +368,7 @@ def main():
                 page.locator('#compare-link').click();page.wait_for_url(re.compile('.*/compare/.*'))
                 expect(page.locator('.comparison-paper')).to_have_count(2)
                 expect(page.locator('.comparison-grid')).to_contain_text('24 mice')
-                expect(page.locator('.comparison-grid')).to_contain_text('Not reported in the available source text')
+                expect(page.locator('.comparison-grid')).to_contain_text('Not available in this summary')
                 for width in (320,375,390,768,1440):
                     page.set_viewport_size({'width':width,'height':780});fits()
                 page.set_viewport_size({'width':320,'height':780});screenshot('11-comparison')
@@ -361,7 +468,7 @@ def main():
                 topic_record=page.evaluate('(id)=>fetch("/api/admin/articles/"+id).then(r=>r.json())',extra_id)
                 assert topic_record['topic_override'] and not topic_record['manual_edit']
                 page.locator('[data-close=article-dialog]').click()
-                page.locator('#admin-search [name=topic_status]').select_option('out_of_scope');page.locator('#admin-search button').click()
+                page.locator('#admin-search [name=topic_status]').select_option('out_of_scope');page.get_by_role('button',name='Search',exact=True).click()
                 expect(page.locator('#admin-articles .admin-row')).to_have_count(1)
                 page.locator('#admin-articles button').click()
                 page.locator('#article-form [name=topic_mode]').select_option('automatic')
@@ -370,13 +477,14 @@ def main():
                 page.locator('[data-close=article-dialog]').click()
                 page.goto(base+'/?method=behavioral_testing',wait_until='networkidle')
                 expect(page.locator('.article-card')).to_have_count(1)
+                review_workspace(page, context, base, extra_id, fits, screenshot)
                 with store.session() as db:
                     db.query(UpdateItem).delete();db.query(UpdateJob).delete();db.delete(db.get(Article,extra_id));db.commit()
                     db.delete(db.query(Category).filter_by(name='review-extra-'+engine).one());db.commit()
 
 
                 assert not errors, errors
-                results.append({'engine':engine,'widths':[320,375,390,768,1440],'flows':'save, RIS, login, no-op, comma keyword, dirty guard, manual edit, rollback, conflict, hide/restore, topic color, worker, dark, logout, saved search, RSS, comparison, mobile topic menu, controlled filters, bulk queue/pause/resume/progress','page_errors':errors})
+                results.append({'engine':engine,'widths':[320,375,390,768,1440],'flows':'save, RIS, login, no-op, comma keyword, dirty guard, manual edit, rollback, conflict, hide/restore, topic color, worker, dark, logout, saved search, RSS, comparison, mobile topic menu, controlled filters, bulk queue/pause/resume/progress, library transfer, legacy storage migration, explicit reading, collections and notes, search editing and ordering, topic conflicts, job diagnostics','page_errors':errors})
                 browser.close()
                 # Reset editable fixture fields for the next engine.
                 with store.session() as db:

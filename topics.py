@@ -1,7 +1,7 @@
 """Topic policy, effective classification and shared discovery visibility."""
 import hashlib
 import json
-from sqlalchemy import func, or_, and_, select
+from sqlalchemy import func, or_, and_, select, true, literal_column
 from database import Category, Article
 from relevance import RELATION_RULES
 from content import CONTENT_VERSION
@@ -34,12 +34,13 @@ def effective(article):
 def listed(article):
     # An editorial topic override cannot publish an unconverted legacy record.
     from work_identity import is_representative
-    return (article.content_version >= CONTENT_VERSION and bool(article.ai_content)
+    return (not article.is_hidden and not article.duplicate_of
+            and article.content_version >= CONTENT_VERSION and bool(article.ai_content)
             and effective(article)['topic_status'] == 'matched'
             and is_representative(article))
 
 def status_expression():
-    return func.coalesce(func.json_extract(func.coalesce(Article.topic_override, Article.ai_content), '$.topic_status'), 'unassessed')
+    return func.coalesce(func.json_extract(func.coalesce(Article.topic_override, Article.ai_content), literal_column("'$.topic_status'")), literal_column("'unassessed'"))
 
 def visibility():
     from work_identity import base_public, public_representative
@@ -59,3 +60,11 @@ def sync_category(article, db):
 
 def counts(db):
     return dict(db.query(status_expression(), func.count()).filter(Article.duplicate_of.is_(None)).group_by(status_expression()).all())
+
+
+def collection_counts(db):
+    """Count all topic memberships in one pass through the public collection."""
+    entries = func.json_each(func.coalesce(Article.topic_override, Article.ai_content), '$.topic_ids').table_valued('value').alias()
+    return dict(db.query(entries.c.value, func.count(func.distinct(Article.id)))
+                .select_from(Article).join(entries, true())
+                .filter(visibility()).group_by(entries.c.value).all())

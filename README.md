@@ -14,12 +14,14 @@ NeuroReadout is the new name of the application previously called NeuroSummarize
 - A single strict JSON response for the headline, summary, SEO title, description, keywords, study design and reported limitations.
 - Source-derived bibliography, original scientific titles, canonical/OG metadata and safe JSON-LD.
 - Mobile layouts, full-text search, source/topic filters, stable pagination and dark mode.
-- Browser-local reading lists and saved searches, filtered RSS, and comparison of two to four papers.
+- Browser-local reading lists with explicit read marks, collections and private notes; validated JSON backup/import for browser or domain transfers.
+- Editable saved searches retaining filters and sort order, filtered RSS, and comparison of two to four public papers.
 - Structured research facts from the same JSON response, read markers, citations, RIS/BibTeX and filtered CSV/JSON export.
 - Topic colors controlled in administration, with automatic label text contrast and mobile topic navigation without horizontal scrolling.
 - Controlled research tags and outcome/follow-up fields from the same model response.
 - Durable bulk update jobs with progress, pause/resume/cancel and content-version tracking; a separate worker is started explicitly.
-- Three admin sections: Articles, Topics and Status. Optional edits, regeneration, one-version rollback and reversible hiding.
+- Three admin sections: Articles, Topics and Status. Identifier search, combined publication/protection filters, paginated job diagnostics, optional edits, regeneration, one-version rollback and reversible hiding.
+- Revision checks protect article and topic edits from stale tabs.
 - Daily arrivals, finite initial catch-up, weekly source updates, frozen PubMed ID lists and a locked publishing tick with bounded parallelism.
 - Admin spending controls: new-paper priority, separate daily allowance for existing summaries, persistent pause and request counters.
 - Exact DOI links across sources, retained preprint/journal versions and one public representative for unambiguous DOI links; conflicting source metadata is kept separate.
@@ -59,6 +61,8 @@ python tools/backup_db.py /path/to/backup/articles.db database/articles.db
 python init_db.py --admin
 python sitemap.py
 ```
+
+The current SQLite schema is **9**. Deploy backend and static files together, stop web/worker processes, take a consistent backup, and run `python init_db.py` before restarting an existing installation. This migration adds topic revisions and query indexes; it preserves article content and schema-8 discovery progress. See [the implementation notes](docs/AUDIT_IMPLEMENTATION.md).
 
 The destination must not already exist. `--admin` resets the configured user's password and revokes sessions; ordinary `python init_db.py` only migrates the schema.
 

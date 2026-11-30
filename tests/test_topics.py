@@ -141,6 +141,8 @@ def test_v4_migration_preserves_content_without_publishing_it(store,article,gene
     with store.session() as db:
         row=db.get(Article,article);row.ai_content=json.dumps(generated);row.content_version=4;row.revision=7;db.commit()
     with store.engine.begin() as db:
+        for index in ['ix_public_membership','ix_public_doi','ix_topic_status']:
+            db.exec_driver_sql(f'DROP INDEX IF EXISTS {index}')
         for name in ['topic_override','topic_policy_version','topic_pending','discovery_queries']:
             db.exec_driver_sql(f'ALTER TABLE articles DROP COLUMN {name}')
         for name in ['scope_definition','pubmed_queries','arxiv_queries']:

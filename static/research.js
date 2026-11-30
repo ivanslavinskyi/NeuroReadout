@@ -3,19 +3,22 @@
   'use strict';
   const $ = s => document.querySelector(s), notice = window.neuroNotice;
   const searchKey = 'neuro-searches-v1', compareKey = 'neuro-comparison-v1';
-  const fields = ['q', 'keyword', 'category_id', 'source', 'study_design', 'study_system', 'method', 'condition'];
+  const store = window.neuroStore;
+  const fields = ['q', 'keyword', 'category_id', 'source', 'study_design', 'study_system', 'method', 'condition', 'order', 'sort_by'];
   function read(key) { try { const data = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(data) ? data : []; } catch { return []; } }
-  function write(key, data) { try { localStorage.setItem(key, JSON.stringify(data)); return true; } catch { notice('Browser storage is unavailable. Changes could not be saved.'); return false; } }
+  function write(key, data) { if (key === searchKey) return store.update(state => { state.searches = data; }); try { localStorage.setItem(key, JSON.stringify(data)); return true; } catch { notice('Browser storage is unavailable. Changes could not be saved.'); return false; } }
   function query(value) {
     const input = new URLSearchParams(typeof value === 'string' ? value.slice(0, 2000) : ''), output = new URLSearchParams();
     for (const key of fields) {
       const value = input.get(key);
+      if (key === 'order' && !['asc','desc'].includes(value)) continue;
+      if (key === 'sort_by' && !['id','date'].includes(value)) continue;
       if (!value || (key === 'category_id' && !/^[1-9]\d{0,9}$/.test(value)) || (key === 'source' && !['PubMed', 'arXiv'].includes(value))) continue;
       output.set(key, value.slice(0, key === 'keyword' ? 100 : 200));
     }
     output.sort(); return output.toString();
   }
-  function searches() { return read(searchKey).filter(s => s && typeof s.name === 'string' && typeof s.query === 'string').slice(0, 50).map(s => ({name:s.name.slice(0,100), query:query(s.query)})); }
+  function searches() { try { return store.read().searches.map(s => ({name:s.name, query:query(s.query)})); } catch { return []; } }
   function node(tag, text, className) { const e = document.createElement(tag); if (text) e.textContent = text; if (className) e.className = className; return e; }
   function link(text, href) { const e = node('a', text); e.href = href; return e; }
   function renderSearches() {
@@ -25,16 +28,47 @@
     rows.forEach((saved, index) => {
       const card = node('section', null, 'panel saved-search'), suffix = saved.query ? '?' + saved.query : '';
       card.append(node('h2', saved.name));
+      const params = new URLSearchParams(saved.query), rssParams = new URLSearchParams(params);
+      rssParams.delete('sort_by'); rssParams.delete('order');
+      const rssSuffix = rssParams.size ? '?' + rssParams : '';
+      const editor = $('#search-editor').content.firstElementChild.cloneNode(true), form = editor.querySelector('form');
+      form.elements.name.value = saved.name;
+      for (const field of fields) if (form.elements[field]) form.elements[field].value = params.get(field) || (field === 'order' ? 'desc' : field === 'sort_by' ? 'date' : '');
+      const description = [];
+      for (const [field, value] of params) {
+        const input = form.elements[field];
+        description.push(`${input?.closest('label')?.firstChild.textContent.trim() || field}: ${input?.selectedOptions?.[0]?.textContent || value}`);
+      }
+      card.append(node('p', description.join(' · ') || 'All research · Publication date, newest first', 'small muted'));
+      form.addEventListener('submit', event => {
+        event.preventDefault(); const rows = searches();
+        // Do not overwrite another tab's edit or a shifted list position.
+        if (!rows[index] || rows[index].name !== saved.name || rows[index].query !== saved.query) { notice('This search changed. Reload it before saving.'); return; }
+        const values = new FormData(form), name = values.get('name').trim();
+        if (!name) return;
+        rows[index] = {name, query:query(new URLSearchParams(values).toString())};
+        if (write(searchKey, rows)) { renderSearches(); notice('Saved search updated.'); }
+      });
       const actions = node('div', null, 'detail-actions');
-      actions.append(link('Open results', '/' + suffix), link('RSS feed', '/rss.xml' + suffix));
+      actions.append(link('Open results', '/' + suffix), link('RSS feed', '/rss.xml' + rssSuffix));
       const copy = node('button', 'Copy RSS link', 'secondary'); copy.type = 'button';
       copy.addEventListener('click', async () => {
-        try { await navigator.clipboard.writeText(location.origin + '/rss.xml' + suffix); notice('RSS link copied.'); }
+        try { await navigator.clipboard.writeText(location.origin + '/rss.xml' + rssSuffix); notice('RSS link copied.'); }
         catch { notice('Copy the RSS feed link using your browser.'); }
       });
       const remove = node('button', 'Remove', 'text-button'); remove.type = 'button';
-      remove.addEventListener('click', () => { const current = searches(); current.splice(index, 1); if (write(searchKey, current)) { renderSearches(); notice('Search removed.'); } });
-      actions.append(copy, remove); card.append(actions); root.append(card);
+      remove.addEventListener('click', () => {
+        const current = searches();
+        if (!current[index] || current[index].name !== saved.name || current[index].query !== saved.query) { renderSearches(); notice('This search changed. Review it before removing.'); return; }
+        current.splice(index, 1); if (write(searchKey, current)) { renderSearches(); notice('Search removed.'); }
+      });
+      const duplicate = node('button', 'Duplicate', 'secondary'); duplicate.type = 'button';
+      duplicate.addEventListener('click', () => {
+        const rows = searches(); if (rows.length >= 50) { notice('You can keep up to 50 searches.'); return; }
+        rows.push({name:saved.name.slice(0,93) + ' (copy)', query:saved.query});
+        if (write(searchKey, rows)) renderSearches();
+      });
+      actions.append(copy, duplicate, remove); card.append(actions, editor); root.append(card);
     });
   }
   $('#save-search-form')?.addEventListener('submit', event => {
@@ -80,6 +114,6 @@
   }
   document.addEventListener('neuro:cards', syncComparison);
   window.addEventListener('pageshow', syncComparison);
-  window.addEventListener('storage', event => { if (event.key === searchKey) renderSearches(); if (event.key === compareKey) syncComparison(); });
+  window.addEventListener('storage', event => { if (event.key === store.key || event.key === null) renderSearches(); if (event.key === compareKey) syncComparison(); });
   renderSearches(); syncComparison();
 })();

@@ -16,7 +16,7 @@
 {% if a.content_version < 2 %}<p class="status-note">Structured data has not been prepared for this paper yet.</p>{% endif %}
 <dl class="research-facts">
 {% for key, label in [('research_question','Research question'),('study_type','Study design'),('population','Population / model'),('sample_size','Sample size'),('comparator','Comparator'),('key_result','Main result'),('limitations','Reported limitations'),('primary_outcome','Primary outcome'),('follow_up','Follow-up')] %}
-{% if a[key] or a.content_version >= (3 if key in ['primary_outcome','follow_up'] else 2) %}<dt>{{ label }}</dt><dd>{{ a[key] or 'Not reported in the available source text' }}</dd>{% endif %}{% endfor %}
+{% if a[key] or a.content_version >= (3 if key in ['primary_outcome','follow_up'] else 2) %}<dt>{{ label }}</dt><dd>{{ a[key] or 'Not available in this summary' }}</dd>{% endif %}{% endfor %}
 {% for facet, labels in a.facet_labels.items() %}{% if labels %}<dt>{{ facet|replace('_',' ')|title }}</dt><dd>{{ labels|join(', ') }}</dd>{% endif %}{% endfor %}</dl><details><summary>Read summary</summary><p>{{ a.summary or ('No summary is available for this record.' if a.summary_unavailable else 'Summary is being prepared.') }}</p></details>
 <div class="detail-actions"><button class="compare-button secondary" data-id="{{ a.id }}" aria-pressed="true">Remove from comparison</button>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Original source ↗</a>{% endif %}</div>
 </article>{% endfor %}</div>

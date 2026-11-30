@@ -76,12 +76,9 @@ they are not performed by cloning the repository or changing its remote.
 
 ## Browser data and compatibility
 
-Saved papers, saved searches, read markers, comparison selections and theme
-preferences are stored in browser local storage. A different domain has a
-different storage origin, so those preferences do not automatically transfer.
-Administrators must sign in again on the new domain. Existing local-storage keys
-and the session-cookie name are retained so a branding update on the same origin
-does not unnecessarily discard browser state.
+Saved papers, saved searches, read/view timestamps, notes and collections can be transferred using **Reading list → Back up or transfer your library**. Download the JSON file on the old origin, open the new origin, choose the file, review its counts and confirm the merge. To support this route, serve the updated browser assets on the old domain before switching it to unconditional redirects. The file refers to stable article IDs, so both origins must use the migrated catalogue, not an unrelated fresh database.
+
+Storage does not transfer automatically across domains. The new browser workspace reads legacy reading-list/search keys on the same origin and retains existing read marks. Imported saved/read flags and collection memberships are combined; existing nonempty notes take precedence, and exact name/query search duplicates are skipped. Invalid or oversized files and merges exceeding limits leave the current workspace unchanged. Comparison selections and theme are not included in the backup. Administrators must sign in again on the new domain; the session-cookie name is unchanged.
 
 Exports now download as `neuroreadout.csv` or `neuroreadout.json`. The application
 name, page titles, social preview, RSS title, source request identity and public
