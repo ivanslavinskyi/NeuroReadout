@@ -1084,7 +1084,7 @@ dialog form {
 .filter-row.feed-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .filter-row.feed-filters label:first-child { grid-column: auto; }
 @media (max-width: 480px) {
-  .filter-row.feed-filters { grid-template-columns: minmax(0, 1fr); }
+  .filter-row, .filter-row.feed-filters { grid-template-columns: minmax(0, 1fr); }
 }
 .topic-navigation > summary { font-weight: 650; padding: 12px 0; cursor: pointer; }
 .follow-search { margin-top: 16px; }
