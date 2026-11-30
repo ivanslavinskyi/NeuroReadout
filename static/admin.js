@@ -166,10 +166,11 @@
     window.neuroNotice(['regenerate', 'retry', 'automatic'].includes(button.dataset.action) ? 'Queued for the next ordinary pipeline run. Current content is preserved until success.' : 'Article updated.');
   }, '#article-error')));
   function closeEditor(id) {
-    if (editorBusy) return;
+    if (editorBusy || (id === 'update-preview-dialog' && previewBusy)) return;
     const dirty = id === 'article-dialog' ? articleDirty() : id === 'topic-dialog' ? topicDirty() : false;
     if (dirty && !window.confirm('Discard your unsaved changes?')) return;
     $('#' + id).close();
+    if (id === 'update-preview-dialog') { previewState = null; previewVersion++; }
   }
   document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => closeEditor(button.dataset.close)));
   document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('cancel', event => { event.preventDefault(); closeEditor(dialog.id); }));
@@ -297,7 +298,7 @@
     await api('run', 'POST', { fetch: id === 'run-all' }); $('#run-message').textContent = 'Run requested. Refresh status to follow progress.'; await loadStatus();
   }));
 
-  let updateKey = crypto.randomUUID(), updateLoading = false, updateVersion = 0, updateActionPending = false, jobsSnapshot = '';
+  let updateLoading = false, updateVersion = 0, updateActionPending = false, jobsSnapshot = '';
   async function loadUpdates() {
     const version = ++updateVersion;
     const select = $('#update-category');
@@ -335,6 +336,7 @@
       const heading=element('h3',`Update #${job.id} · ${job.status}`); heading.tabIndex = -1; box.append(heading);
       const topicName = job.filters.category_id ? (topics.find(t => t.id === job.filters.category_id)?.display_name || `Topic #${job.filters.category_id}`) : 'All topics';
       box.append(element('p',`${topicName} · ${job.filters.source || 'All sources'} · Contract v${job.target_version} · ${job.model}`,'small muted'));
+      if (job.filters.retries_job_id) box.append(element('p', `Retries failed papers from update #${job.filters.retries_job_id}. Original history is preserved.`, 'small muted'));
       if (job.filters.continues_job_id) box.append(element('p',`Continues update #${job.filters.continues_job_id}. Previously completed papers are preserved.`,'small muted'));
       if (job.filters.before_id) box.append(element('p',`Only article IDs below ${job.filters.before_id}`,'small muted'));
       const progress=element('progress'); progress.max=job.total; progress.value=job.processed; progress.setAttribute('aria-label','Papers processed');
@@ -382,7 +384,11 @@
     return link;
   }
   let inspectedJob = null, itemOffset = 0, itemVersion = 0, historyOffset = 0, historyVersion = 0;
+  const retrySelection = new Set();
+  let retryPageIds = [];
+  function syncRetry() { $('#preview-retry').disabled = !retrySelection.size; $('#preview-retry').textContent = `Preview retry (${retrySelection.size})`; }
   async function inspectJob(id) {
+    retrySelection.clear(); syncRetry();
     inspectedJob = id; itemOffset = 0; $('#job-item-status').value = '';
     $('#job-diagnostics').hidden = false; await loadJobItems();
     $('#job-diagnostics').scrollIntoView({block:'start'}); $('#job-diagnostics-title').focus({preventScroll:true});
@@ -395,13 +401,25 @@
     const data = await api(`updates/${inspectedJob}/items?${params}`); if (version !== itemVersion) return;
     $('#job-diagnostics-title').textContent = `Update #${data.job.id} · ${data.job.status}`;
     $('#job-item-count').textContent = `${data.total} matching items · Showing ${data.total ? itemOffset+1 : 0}–${Math.min(itemOffset+50,data.total)}`;
-    const root = $('#job-items'); root.replaceChildren();
+    const root = $('#job-items'); root.replaceChildren(); retryPageIds = [];
+    for (const item of data.results) if (!item.retry_eligible) retrySelection.delete(item.article_id);
     for (const item of data.results) {
       const row = element('div', null, 'admin-row'), info = element('div');
       info.append(articleLink(item.article_id), element('p', `${item.status} · ${item.attempts} attempts · ${item.input_tokens} input / ${item.output_tokens} output tokens`));
       if (item.error) info.append(element('p', item.error, 'error'));
+      if (item.retry_eligible) {
+        retryPageIds.push(item.article_id);
+        const label = element('label', null, 'check-label'), input = element('input');
+        input.type = 'checkbox'; input.className = 'retry-item'; input.value = item.article_id; input.checked = retrySelection.has(item.article_id);
+        input.addEventListener('change', () => {
+          if (input.checked && retrySelection.size >= 500) { input.checked = false; window.neuroNotice('Select up to 500 failed papers.'); return; }
+          if (input.checked) retrySelection.add(item.article_id); else retrySelection.delete(item.article_id); syncRetry();
+        });
+        label.append(input, document.createTextNode('Retry paper ' + item.article_id)); info.append(label);
+      } else if (item.status === 'failed') info.append(element('p', 'Not eligible for retry; finish the job or review this article’s current state.', 'small muted'));
       row.append(info); root.append(row);
     }
+    syncRetry(); $('#select-retry-page').disabled = !retryPageIds.length;
     $('#job-items-prev').disabled = itemOffset === 0;
     $('#job-items-next').disabled = itemOffset + 50 >= data.total;
   }
@@ -429,15 +447,70 @@
   $('#update-form [name=category_id]').addEventListener('change',()=>guarded(null,loadUpdates,'#update-error'));
   $('#update-form [name=source]').addEventListener('change',()=>guarded(null,loadUpdates,'#update-error'));
   $('#update-form [name=before_id]').addEventListener('change',()=>guarded(null,loadUpdates,'#update-error'));
-  $('#update-form').addEventListener('submit',event=>{
-    event.preventDefault(); if(updateLoading)return; updateLoading=true;
-    guarded(event.submitter,async()=>{
+  let previewState = null, previewVersion = 0, previewBusy = false;
+  async function openPreview(state) {
+    previewState = {...state, token:null, offset:0, requestKey:crypto.randomUUID()};
+    $('#preview-items').replaceChildren(); $('#preview-summary').textContent = 'Loading selected papers…';
+    $('#preview-excluded').textContent = '';
+    $('#update-preview-dialog').showModal(); error('', '#preview-error'); await loadPreview();
+  }
+  async function loadPreview() {
+    const state = previewState, version = ++previewVersion; if (!state) return;
+    $('#confirm-update').disabled = true; $('#preview-prev').disabled = true; $('#preview-next').disabled = true;
+    let data;
+    if (state.kind === 'retry') data = await api(`updates/${state.jobId}/retry-preview?offset=${state.offset}`, 'POST', {article_ids:state.ids});
+    else {
+      const params = new URLSearchParams();
+      for (const [key,value] of Object.entries(state.args)) if (value !== null && value !== '') params.set(key,value);
+      params.set('offset',state.offset); data = await api('updates/preview?' + params);
+    }
+    if (version !== previewVersion || previewState !== state) return;
+    if (state.token && state.token !== data.selection_token) {
+      state.token = null; throw new Error('Selection changed. Close this preview and review it again.');
+    }
+    state.token = data.selection_token;
+    $('#preview-summary').textContent = `${data.total} selected papers · Showing ${state.offset+1}–${Math.min(state.offset+50,data.total)} · ${data.model} · Contract ${data.target_version}, prompt ${data.prompt_version}`;
+    $('#preview-excluded').textContent = data.excluded ? `Among outdated records matching these filters, ${data.excluded.hidden} hidden and ${data.excluded.protected} manually protected records are excluded.` : `Retry of selected failures from update #${state.jobId}. Original items and usage records will be retained.`;
+    const root = $('#preview-items'); root.replaceChildren();
+    for (const paper of data.results) {
+      const row = element('div', null, 'admin-row'), info = element('div'), link = element('a', `#${paper.id} · ${paper.title || 'Untitled paper'}`);
+      link.href = '/admin?article=' + paper.id; link.target = '_blank'; link.rel = 'noopener';
+      info.append(link, element('p', `${paper.source || 'Unknown source'} · Current content v${paper.content_version}`, 'small muted')); row.append(info); root.append(row);
+    }
+    $('#preview-pagination').hidden = data.total <= 50;
+    $('#preview-prev').disabled = state.offset === 0; $('#preview-next').disabled = state.offset+50 >= data.total;
+    $('#confirm-update').disabled = false;
+  }
+  $('#preview-prev').addEventListener('click', () => { if (previewState) { previewState.offset = Math.max(0,previewState.offset-50); guarded(null,loadPreview,'#preview-error'); } });
+  $('#preview-next').addEventListener('click', () => { if (previewState) { previewState.offset += 50; guarded(null,loadPreview,'#preview-error'); } });
+  $('#update-form').addEventListener('submit', event => {
+    event.preventDefault(); if (updateLoading) return;
+    const data = Object.fromEntries(new FormData(event.target));
+    guarded(null, () => openPreview({kind:'bulk', args:{count:Number(data.count), category_id:data.category_id?Number(data.category_id):null, source:data.source, before_id:data.before_id?Number(data.before_id):null}}), '#preview-error');
+  });
+  $('#select-retry-page').addEventListener('click', () => {
+    for (const id of retryPageIds) { if (retrySelection.size >= 500) break; retrySelection.add(id); }
+    document.querySelectorAll('.retry-item').forEach(input => { input.checked = retrySelection.has(Number(input.value)); }); syncRetry();
+  });
+  $('#clear-retry').addEventListener('click', () => { retrySelection.clear(); document.querySelectorAll('.retry-item').forEach(input => { input.checked = false; }); syncRetry(); });
+  $('#preview-retry').addEventListener('click', event => guarded(event.target, () => openPreview({kind:'retry', jobId:inspectedJob, ids:[...retrySelection]}), '#preview-error'));
+  $('#confirm-update').addEventListener('click', () => {
+    const state = previewState; if (!state?.token || previewBusy) return;
+    previewBusy = true; updateLoading = true;
+    $('#confirm-update').disabled = true; $('#preview-prev').disabled = true; $('#preview-next').disabled = true;
+    guarded(null, async () => {
       try {
-        const data=Object.fromEntries(new FormData(event.target));
-        await api('updates','POST',{count:Number(data.count),category_id:data.category_id?Number(data.category_id):null,source:data.source,before_id:data.before_id?Number(data.before_id):null,request_key:updateKey});
-        updateKey=crypto.randomUUID();window.neuroNotice('Update queued. Progress is saved even if you close this page.');
-      } finally {updateLoading=false;await loadUpdates();}
-    },'#update-error');
+        const body = {request_key:state.requestKey, selection_token:state.token};
+        if (state.kind === 'retry') await api(`updates/${state.jobId}/retry`, 'POST', {...body, article_ids:state.ids});
+        else await api('updates','POST',{...state.args, ...body});
+        $('#update-preview-dialog').close(); previewState = null; previewVersion++;
+        retrySelection.clear(); syncRetry(); window.neuroNotice('Update queued. The original history is preserved.');
+      } finally {
+        previewBusy = false; updateLoading = false;
+        if (previewState === state) $('#confirm-update').disabled = false;
+        await loadUpdates();
+      }
+    }, '#preview-error');
   });
   api('session').then(signedIn).catch(e => { signedOut(); if (!e.message.includes('sign in')) error(e.message); });
 })();

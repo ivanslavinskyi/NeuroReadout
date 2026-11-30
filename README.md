@@ -19,7 +19,7 @@ NeuroReadout is the new name of the application previously called NeuroSummarize
 - Structured research facts from the same JSON response, read markers, citations, RIS/BibTeX and filtered CSV/JSON export.
 - Topic colors controlled in administration, with automatic label text contrast and mobile topic navigation without horizontal scrolling.
 - Controlled research tags and outcome/follow-up fields from the same model response.
-- Durable bulk update jobs with progress, pause/resume/cancel and content-version tracking; a separate worker is started explicitly.
+- Durable bulk updates with exact selection previews, progress, pause/resume/cancel and content-version tracking; selected failures can be retried as a new job with the original history preserved. A separate worker is started explicitly.
 - Three admin sections: Articles, Topics and Status. Identifier search, combined publication/protection filters, paginated job diagnostics, optional edits, regeneration, one-version rollback and reversible hiding.
 - Revision checks protect article and topic edits from stale tabs.
 - Daily arrivals, finite initial catch-up, weekly source updates, frozen PubMed ID lists and a locked publishing tick with bounded parallelism.

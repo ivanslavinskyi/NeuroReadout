@@ -1,5 +1,6 @@
 """Durable, single-host article update jobs. No model calls in HTTP handlers."""
 import json
+import hashlib
 from datetime import timedelta
 from sqlalchemy import func, or_, and_
 from openai import OpenAIError
@@ -52,20 +53,121 @@ def corpus_status(db):
         eligible=eligible, protected=protected, hidden=hidden, linked=linked, unavailable=remaining-eligible-protected-hidden-linked)
 
 
-def create_job(db, count, request_key, category_id=None, source='', model=None, *, before_id=None):
+def selection_digest(rows, filters, model):
+    value = dict(rows=[list(row) for row in rows], filters=filters, model=model,
+                 contract=CONTENT_VERSION, prompt=PROMPT_VERSION)
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def selection(db, count, category_id=None, source='', model=None, *, before_id=None):
+    filters = dict(category_id=category_id, source=source, before_id=before_id,
+                   selection_order='id_desc', topic_policy_version=policy_version(policy(db)))
+    rows = candidates(db, category_id, source, before_id=before_id).with_entities(
+        Article.id, Article.revision, Article.content_version, Article.topic_policy_version).order_by(Article.id.desc()).limit(count).all()
+    if len(rows) < count:
+        raise ValueError(f'Only {len(rows)} eligible papers match. Choose a smaller count.')
+    return rows, filters, selection_digest(rows, filters, model or Settings.from_env().model)
+
+
+def preview_data(db, rows, filters, token, model, offset=0):
+    ids = [row[0] for row in rows]
+    page = ids[offset:offset+50]
+    articles = {a.id:a for a in db.query(Article).filter(Article.id.in_(page))}
+    return dict(total=len(ids), offset=offset, selection_token=token, filters=filters,
+                model=model, target_version=CONTENT_VERSION, prompt_version=PROMPT_VERSION,
+                results=[dict(id=id, title=articles[id].title, source=articles[id].source,
+                              content_version=articles[id].content_version) for id in page])
+
+
+def preview_job(db, count, category_id=None, source='', model=None, *, before_id=None, offset=0):
+    # Freeze all reads in this response, including the policy and the preview page.
+    db.connection().exec_driver_sql('BEGIN')
+    model = model or Settings.from_env().model
+    rows, filters, token = selection(db, count, category_id, source, model, before_id=before_id)
+    result = preview_data(db, rows, filters, token, model, offset)
+    scope = db.query(Article).filter(Article.duplicate_of.is_(None), or_(Article.content_version < CONTENT_VERSION,
+        Article.topic_policy_version.is_(None), Article.topic_policy_version != filters['topic_policy_version']))
+    if before_id: scope = scope.filter(Article.id < before_id)
+    if category_id: scope = scope.filter(category_match(category_id))
+    if source: scope = scope.filter(Article.source == source)
+    result['excluded'] = dict(hidden=scope.filter(Article.is_hidden.is_(True)).count(),
+        protected=scope.filter(Article.is_hidden.is_(False), Article.manual_edit.is_(True)).count())
+    return result
+
+
+def create_job(db, count, request_key, category_id=None, source='', model=None, *, before_id=None, selection_token=None, require_preview=False):
     db.connection().exec_driver_sql('BEGIN IMMEDIATE')
     existing = db.query(UpdateJob).filter_by(request_key=request_key).first()
-    if existing: return existing
+    if existing:
+        filters = json.loads(existing.filters)
+        if (existing.total != count or filters.get('retries_job_id') or filters.get('continues_job_id')
+                or (filters.get('category_id'), filters.get('source'), filters.get('before_id')) != (category_id, source, before_id)
+                or (require_preview and filters.get('selection_token') != selection_token)):
+            raise JobConflict('Request key belongs to another selection')
+        return existing
     if db.query(UpdateJob).filter(UpdateJob.status.in_(ACTIVE)).first():
         raise JobConflict('An update job is already active. Resume or cancel it first.')
-    ids = [r.id for r in candidates(db, category_id, source, before_id=before_id).order_by(Article.id.desc()).limit(count)]
-    if len(ids) < count:
-        raise ValueError(f'Only {len(ids)} eligible papers match. Choose a smaller count.')
+    try:
+        rows, filters, token = selection(db, count, category_id, source, model, before_id=before_id)
+    except ValueError:
+        if selection_token:
+            raise JobConflict('Selection changed. Preview the update again before queuing.')
+        raise
+    if (require_preview or selection_token is not None) and selection_token != token:
+        raise JobConflict('Selection or configuration changed. Preview the update again before queuing.')
+    ids = [row[0] for row in rows]
+    filters['selection_token'] = token
     job = UpdateJob(request_key=request_key, total=count, target_version=CONTENT_VERSION,
         prompt_version=PROMPT_VERSION, model=model or Settings.from_env().model,
-        filters=json.dumps(dict(category_id=category_id, source=source, before_id=before_id, selection_order='id_desc', topic_policy_version=policy_version(policy(db)))))
+        filters=json.dumps(filters))
     db.add(job); db.flush()
     db.add_all(UpdateItem(job_id=job.id, article_id=id, position=i) for i,id in enumerate(ids))
+    db.commit()
+    return job
+
+
+def retry_selection(db, job_id, article_ids, model):
+    prior = db.get(UpdateJob, job_id)
+    if not prior: raise LookupError('Update job not found')
+    if prior.status in ACTIVE or db.query(UpdateItem).filter_by(job_id=job_id, status='running').first():
+        raise JobConflict('Finish or cancel the original job and let active requests finish before retrying failures.')
+    if not article_ids or len(article_ids) > 500 or len(set(article_ids)) != len(article_ids):
+        raise ValueError('Select 1–500 distinct failed article IDs')
+    items = db.query(UpdateItem).filter(UpdateItem.job_id == job_id, UpdateItem.article_id.in_(article_ids),
+        UpdateItem.status == 'failed').order_by(UpdateItem.position).all()
+    eligible = {row.id:row for row in candidates(db).filter(Article.id.in_(article_ids)).with_entities(
+        Article.id, Article.revision, Article.content_version, Article.topic_policy_version)}
+    if len(items) != len(article_ids) or len(eligible) != len(article_ids):
+        raise JobConflict('Some selected papers are not failed or are no longer eligible. Refresh the items and review the selection.')
+    rows = [eligible[item.article_id] for item in items]
+    filters = dict(retries_job_id=job_id, selection_order='original_position', topic_policy_version=policy_version(policy(db)))
+    return rows, filters, selection_digest(rows, filters, model)
+
+
+def preview_retry(db, job_id, article_ids, model, offset=0):
+    db.connection().exec_driver_sql('BEGIN')
+    return preview_data(db, *retry_selection(db, job_id, article_ids, model), model, offset)
+
+
+def retry_failed(db, job_id, article_ids, request_key, selection_token, model):
+    db.connection().exec_driver_sql('BEGIN IMMEDIATE')
+    existing = db.query(UpdateJob).filter_by(request_key=request_key).first()
+    if existing:
+        filters = json.loads(existing.filters)
+        ids = {row.article_id for row in db.query(UpdateItem.article_id).filter_by(job_id=existing.id)}
+        if filters.get('retries_job_id') != job_id or filters.get('selection_token') != selection_token or ids != set(article_ids):
+            raise JobConflict('Request key belongs to another selection')
+        return existing
+    if db.query(UpdateJob).filter(UpdateJob.status.in_(ACTIVE)).first():
+        raise JobConflict('An update job is already active. Finish or cancel it first.')
+    rows, filters, token = retry_selection(db, job_id, article_ids, model)
+    if token != selection_token:
+        raise JobConflict('Selection or configuration changed. Preview the retry again before queuing.')
+    filters['selection_token'] = token
+    job = UpdateJob(request_key=request_key, total=len(rows), target_version=CONTENT_VERSION,
+                    prompt_version=PROMPT_VERSION, model=model, filters=json.dumps(filters))
+    db.add(job); db.flush()
+    db.add_all(UpdateItem(job_id=job.id, article_id=row[0], position=position) for position,row in enumerate(rows))
     db.commit()
     return job
 

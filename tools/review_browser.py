@@ -404,6 +404,11 @@ def main():
                 expect(page.locator('#update-eligible')).to_contain_text('1 papers eligible')
                 fits(); screenshot('11-bulk-boundary')
                 page.locator('#update-form [name=count]').fill('1');page.locator('#start-update').click()
+                expect(page.locator('#preview-items')).to_contain_text(f'#{extra_id}')
+                fits('#update-preview-dialog'); screenshot('19-bulk-preview')
+                from database import UpdateJob
+                with store.session() as db: assert db.query(UpdateJob).count() == 0
+                page.locator('#confirm-update').click()
                 expect(page.locator('#update-jobs')).to_contain_text('queued')
                 expect(page.locator('#update-jobs')).to_contain_text(f'Only article IDs below {extra_id + 1}')
                 expect(page.locator('#start-update')).to_be_disabled()
@@ -478,13 +483,36 @@ def main():
                 page.goto(base+'/?method=behavioral_testing',wait_until='networkidle')
                 expect(page.locator('.article-card')).to_have_count(1)
                 review_workspace(page, context, base, extra_id, fits, screenshot)
+                # Repeat failures as a separate job; no model/source request is made here.
+                with store.session() as db:
+                    original_job = db.query(UpdateJob).one(); original_job.status = 'completed'; original_job_id = original_job.id
+                    item = db.query(UpdateItem).one(); item.status = 'failed'; item.attempts = 3; item.last_error = 'Synthetic retry failure'; item.input_tokens = 987
+                    paper = db.get(Article,extra_id); paper.content_version = 0; paper.manual_edit = False; paper.manual_metadata = True
+                    db.commit()
+                page.goto(base+'/admin',wait_until='networkidle');page.locator('[data-tab=status]').click()
+                page.get_by_role('button',name='View all items',exact=True).click()
+                expect(page.locator('.retry-item')).to_have_count(1)
+                page.locator('.retry-item').check();page.locator('#preview-retry').click()
+                expect(page.locator('#preview-summary')).to_contain_text('1 selected papers')
+                fits('#update-preview-dialog')
+                page.locator('[data-close=update-preview-dialog]').click()
+                with store.session() as db: assert db.query(UpdateJob).count() == 1
+                page.locator('#preview-retry').click();expect(page.locator('#confirm-update')).to_be_enabled()
+                screenshot('20-retry-preview');page.locator('#confirm-update').click()
+                expect(page.locator('#update-jobs')).to_contain_text(f'Retries failed papers from update #{original_job_id}')
+                with store.session() as db:
+                    assert db.query(UpdateJob).count() == 2
+                    old_item = db.get(UpdateItem,(original_job_id,extra_id))
+                    assert (old_item.status,old_item.attempts,old_item.input_tokens) == ('failed',3,987)
+                page.get_by_role('button',name='Cancel remaining',exact=True).click()
+                expect(page.locator('#update-jobs')).to_contain_text('cancelled')
                 with store.session() as db:
                     db.query(UpdateItem).delete();db.query(UpdateJob).delete();db.delete(db.get(Article,extra_id));db.commit()
                     db.delete(db.query(Category).filter_by(name='review-extra-'+engine).one());db.commit()
 
 
                 assert not errors, errors
-                results.append({'engine':engine,'widths':[320,375,390,768,1440],'flows':'save, RIS, login, no-op, comma keyword, dirty guard, manual edit, rollback, conflict, hide/restore, topic color, worker, dark, logout, saved search, RSS, comparison, mobile topic menu, controlled filters, bulk queue/pause/resume/progress, library transfer, legacy storage migration, explicit reading, collections and notes, search editing and ordering, topic conflicts, job diagnostics','page_errors':errors})
+                results.append({'engine':engine,'widths':[320,375,390,768,1440],'flows':'save, RIS, login, no-op, comma keyword, dirty guard, manual edit, rollback, conflict, hide/restore, topic color, worker, dark, logout, saved search, RSS, comparison, mobile topic menu, controlled filters, bulk queue/pause/resume/progress, library transfer, legacy storage migration, explicit reading, collections and notes, search editing and ordering, topic conflicts, job diagnostics, exact bulk preview and selected-failure retry','page_errors':errors})
                 browser.close()
                 # Reset editable fixture fields for the next engine.
                 with store.session() as db:

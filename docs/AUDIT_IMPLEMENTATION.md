@@ -101,9 +101,15 @@ filesystem cache state affect these timings.
 
 ## Remaining roadmap
 
-The audit backlog still includes bulk-selection preview/retry workflows, richer
+A follow-up delivery adds exact bulk-selection previews and selected-failure retries;
+see [BULK_UPDATES.md](BULK_UPDATES.md). The local database was migrated from schema 8
+to 9 after a consistent backup. Hashes of all pre-existing table fields matched
+before and after migration, and SQLite integrity/foreign-key checks passed.
+The migration preserves all 52,366 article records and 32,977 public representatives.
+
+The audit backlog still includes richer
 source/content history, source refresh controls, DOI-conflict review, operational
 backup/alert UI, feedback handling, compact feed views, aligned comparison rows,
 multivalue/date research filters, new-since-last-visit discovery, accounts/sync,
-email digests and shared collections. No new paid AI workflow or production
-deployment is part of this delivery.
+email digests and shared collections. The new queuing controls were validated
+using disposable fixtures; no paid generation or production deployment was performed.

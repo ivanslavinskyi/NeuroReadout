@@ -106,6 +106,21 @@ class UpdateJobForm(BaseModel):
     category_id: int | None = Field(None, ge=1)
     source: Literal['', 'PubMed', 'arXiv'] = ''
     before_id: int | None = Field(None, ge=1, le=2147483647)
+    selection_token: str | None = Field(None, pattern=r'^[a-f0-9]{64}$')
+
+class RetrySelection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    article_ids: list[Annotated[int, Field(ge=1, le=2147483647)]] = Field(min_length=1, max_length=500)
+
+    @field_validator('article_ids')
+    @classmethod
+    def distinct_ids(cls, value):
+        if len(set(value)) != len(value): raise ValueError('Select distinct article IDs')
+        return value
+
+class RetryJobForm(RetrySelection):
+    request_key: str = Field(min_length=8, max_length=100, pattern=r'^[a-zA-Z0-9_-]+$')
+    selection_token: str = Field(pattern=r'^[a-f0-9]{64}$')
 
 class UpdateControl(BaseModel):
     action: Literal['pause', 'resume', 'cancel']
@@ -661,8 +676,30 @@ def create_app(settings=None, db_store=None):
     @app.post('/api/admin/updates', status_code=202, dependencies=[Depends(current_admin)])
     def start_update(form: UpdateJobForm, db=Depends(get_db)):
         try:
-            job=bulk.create_job(db,form.count,form.request_key,form.category_id,form.source,settings.model,before_id=form.before_id)
+            job=bulk.create_job(db,form.count,form.request_key,form.category_id,form.source,settings.model,
+                                before_id=form.before_id,selection_token=form.selection_token,require_preview=True)
             return bulk.job_data(db,job)
+        except bulk.JobConflict as exc: raise HTTPException(409,str(exc))
+        except ValueError as exc: raise HTTPException(422,str(exc))
+
+    @app.get('/api/admin/updates/preview', dependencies=[Depends(current_admin)])
+    def preview_update(count: int = Query(ge=1, le=1000000), category_id: int | None = Query(None, ge=1),
+                       source: Literal['','PubMed','arXiv']='', before_id: int | None = Query(None, ge=1, le=2147483647),
+                       offset: int = Query(0, ge=0, le=1000000), db=Depends(get_db)):
+        try: return bulk.preview_job(db,count,category_id,source,settings.model,before_id=before_id,offset=offset)
+        except ValueError as exc: raise HTTPException(422,str(exc))
+
+    @app.post('/api/admin/updates/{job_id}/retry-preview', dependencies=[Depends(current_admin)])
+    def preview_failed(job_id: int, form: RetrySelection, offset: int = Query(0, ge=0, le=500), db=Depends(get_db)):
+        try: return bulk.preview_retry(db,job_id,form.article_ids,settings.model,offset)
+        except LookupError as exc: raise HTTPException(404,str(exc))
+        except bulk.JobConflict as exc: raise HTTPException(409,str(exc))
+        except ValueError as exc: raise HTTPException(422,str(exc))
+
+    @app.post('/api/admin/updates/{job_id}/retry', status_code=202, dependencies=[Depends(current_admin)])
+    def retry_failed(job_id: int, form: RetryJobForm, db=Depends(get_db)):
+        try: return bulk.job_data(db,bulk.retry_failed(db,job_id,form.article_ids,form.request_key,form.selection_token,settings.model))
+        except LookupError as exc: raise HTTPException(404,str(exc))
         except bulk.JobConflict as exc: raise HTTPException(409,str(exc))
         except ValueError as exc: raise HTTPException(422,str(exc))
 
@@ -679,12 +716,18 @@ def create_app(settings=None, db_store=None):
         if not job: raise HTTPException(404, 'Update job not found')
         query = db.query(UpdateItem).filter_by(job_id=job_id)
         if status: query = query.filter_by(status=status)
+        items = query.order_by(UpdateItem.position).offset(offset).limit(50).all()
+        retry_ids = set()
+        if job.status not in bulk.ACTIVE and not db.query(UpdateItem).filter_by(job_id=job_id,status='running').first():
+            retry_ids = {row.id for row in bulk.candidates(db).with_entities(Article.id).filter(
+                Article.id.in_([item.article_id for item in items if item.status == 'failed']))}
         return dict(job=bulk.job_data(db, job), total=query.count(), offset=offset,
                     results=[dict(article_id=item.article_id, position=item.position, status=item.status,
+                                  retry_eligible=item.article_id in retry_ids,
                                   attempts=item.attempts, error=item.last_error,
                                   input_tokens=item.input_tokens, output_tokens=item.output_tokens,
                                   started_at=item.started_at, finished_at=item.finished_at)
-                             for item in query.order_by(UpdateItem.position).offset(offset).limit(50)])
+                             for item in items])
 
     @app.post('/api/admin/updates/{job_id}', dependencies=[Depends(current_admin)])
     def change_update(job_id: int, form: UpdateControl, db=Depends(get_db)):

@@ -16,13 +16,31 @@ Contract 4 refines semantics rather than adding a new response structure. `ex_vi
 
 In **Status → Update older papers**, choose a count, optional topic and source. The page shows matching eligibility and global current/not-updated/protected/hidden/unavailable counts. Newest article IDs are selected first; future journal dates do not determine priority. The requested count must fit the current eligible set and can exceed the ordinary `BATCH_LIMIT` (for example, 1,000). One active job, including a paused job, is allowed.
 
-**Queue update** records a fixed list of article IDs. It neither calls the model nor launches a subprocess. A request key makes repeated submissions idempotent. Records that later become current, hidden or manually protected are skipped, not replaced by extra records. Missing usable inputs are excluded when known in advance; source/content failures encountered later are reported per item.
+**Preview update** shows the exact selected IDs and scientific titles, 50 per page, with the current model, contract and prompt. It also shows hidden and manually protected outdated records excluded by the chosen filters. Previewing does not create a job or call the model.
+
+**Confirm and queue** records that reviewed list of article IDs. A fingerprint binds the complete selection, article revisions, filters, topic policy and model/prompt/contract. Confirmation rechecks it inside the write transaction; changed membership, revisions, eligibility or configuration require another preview. Pages of the preview must retain the same fingerprint. Queuing neither calls the model inside the HTTP handler nor launches a subprocess; an already running worker may begin processing immediately. A request key makes repeated submissions idempotent. Records that later become current, hidden or manually protected are skipped, not replaced by extra records. Missing usable inputs are excluded when known in advance; source/content failures encountered later are reported per item.
 
 The progress denominator is the selected count. Processed means succeeded + failed + skipped + cancelled; pending/running are not completed work. Separate counters prevent failures from looking like successful upgrades. The UI polls every five seconds while Status is visible. Closing the browser has no effect on work.
 
 Each job shows its selected topic/source, target contract and model. **View all items** opens paginated diagnostics (50 records per page) with a status filter and links to article editors. **All update jobs** provides paginated history (20 jobs per page), including jobs older than the ten displayed in the status overview. These views do not retry or start paid work. Polling preserves open diagnostics and keyboard focus; topic options refresh after admin edits without reloading the page.
 
 Pause prevents the next request; an already started model call may finish and save its result. Cancellation marks pending items cancelled and preserves completed work; an in-flight model response may still be saved. If cancellation arrives during source refresh, no model call starts. Resume reuses the same fixed selection. A changed contract, prompt, model or topic-policy configuration pauses the job; cancel its remainder and create a new job for the new configuration. A completed job with failures remains completed; a new job can select remaining outdated records.
+
+## Retry selected failures
+
+Open **View all items** on a completed or cancelled job. Select eligible failed papers across pages (up to 500), or select eligible failures on the current page. **Preview retry** shows the exact list under the current configuration. Closing the preview does not queue work. Confirming creates a separate job whose `filters.retries_job_id` points to the original job. It preserves original item statuses, errors, attempt counts and token records. Only the selected failures are copied, in their original order; each new item starts with zero attempts and zero usage.
+
+Active or draining original jobs cannot be retried. Finish or cancel them and wait for in-flight requests to finish. Another active update job blocks confirmation. Hidden/manual-content records, current records, linked versions waiting for a preferred source and unusable inputs remain subject to normal eligibility. A stale selection is rejected as a whole; it is not silently replaced or partially queued. Refresh the item list and review the changed papers. A repeated request key returns the same created job; reusing it for another operation or selection is rejected.
+
+## HTTP preview contract
+
+- `GET /api/admin/updates/preview?count=N&...&offset=0` returns a `selection_token`, selected count, configuration, exclusion counts and a page of article IDs/titles. Filters match the existing update form.
+- `POST /api/admin/updates` requires that token with the original count/filters and a unique `request_key`. Missing or stale preview tokens return 409 (invalid selection parameters still return 422). Existing integrations must add this preview step.
+- `POST /api/admin/updates/{id}/retry-preview?offset=0` accepts `article_ids` and returns the same preview shape.
+- `POST /api/admin/updates/{id}/retry` accepts `article_ids`, `selection_token` and `request_key`.
+- All routes require an administrator session; POST routes require CSRF protection. Tokens are consistency fingerprints, not authorization credentials. Each preview is a consistent read transaction; each confirmation is a short `BEGIN IMMEDIATE` transaction.
+
+These features require no schema beyond version 9. Operational Python callers of `create_job` retain explicit direct-queue behavior; the browser/API workflow requires preview. No worker or paid generation is started by previewing.
 
 ## Worker operation
 

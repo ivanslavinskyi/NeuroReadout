@@ -64,7 +64,7 @@ def test_continuation_boundary_is_shared_by_preview_and_fixed_selection(admin, s
     assert admin.get('/api/admin/updates').json()['eligible'] == 2
     assert admin.get(f'/api/admin/updates?before_id={boundary}').json()['eligible'] == 1
     assert admin.get('/api/admin/updates?before_id=0').status_code == 422
-    response = admin.post('/api/admin/updates', json=dict(count=1, request_key='continue-below-boundary', before_id=boundary))
+    response = admin.post('/api/admin/updates', json=dict(count=1, request_key='continue-below-boundary', before_id=boundary, selection_token=admin.get(f'/api/admin/updates/preview?count=1&before_id={boundary}').json()['selection_token']))
     assert response.status_code == 202
     assert response.json()['filters']['before_id'] == boundary
     with store.session() as db:

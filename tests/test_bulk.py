@@ -28,7 +28,7 @@ def control(store,id,action):
 
 def test_job_submission_is_durable_idempotent_and_does_not_generate(admin,store,article,monkeypatch):
     generate=Mock();monkeypatch.setattr(bulk,'generate_content',generate)
-    body={'count':1,'request_key':'same-request-key'}
+    body={'count':1,'request_key':'same-request-key','selection_token':admin.get('/api/admin/updates/preview?count=1').json()['selection_token']}
     a=admin.post('/api/admin/updates',json=body);b=admin.post('/api/admin/updates',json=body)
     assert a.status_code==b.status_code==202 and a.json()['id']==b.json()['id']
     assert admin.post('/api/admin/updates',json=dict(body,request_key='another-request-key')).status_code==409
