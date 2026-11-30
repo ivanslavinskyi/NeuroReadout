@@ -209,8 +209,22 @@ def main():
                 with store.session() as db:
                     from database import PipelineRun
                     db.query(PipelineRun).delete();db.commit()
-                page.locator('#run-ai').click();expect(page.locator('#run-message')).to_contain_text(re.compile('Run requested|Processing is running|Last run'))
-                time.sleep(.4);page.locator('#refresh-status').click();expect(page.locator('#run-list')).to_contain_text('success');screenshot('07-status')
+                with page.expect_response(lambda response: response.url == base+'/api/admin/run' and response.request.method == 'POST') as requested_run:
+                    page.locator('#run-ai').click()
+                assert requested_run.value.status == 202, requested_run.value.text()
+                # Wait for the actual background result, not a machine-dependent sleep
+                # or a status message left by an earlier polling response.
+                deadline = time.monotonic() + 15
+                while True:
+                    run_stats = context.request.get(base+'/api/admin/stats').json()
+                    runs = run_stats.get('runs', [])
+                    if runs and runs[0]['status'] != 'running':
+                        break
+                    assert time.monotonic() < deadline, f'Background run did not complete: {run_stats}'
+                    page.wait_for_timeout(100)
+                assert runs[0]['status'] == 'success', runs[0]
+                page.locator('#refresh-status').click()
+                expect(page.locator('#run-list')).to_contain_text('success', timeout=10000);screenshot('07-status')
                 page.locator('#theme-toggle').click();fits();screenshot('08-dark')
                 page.locator('#logout').click();expect(page.locator('#login-form')).to_be_visible()
                 assert context.request.get(base+'/api/admin/stats').status==401
