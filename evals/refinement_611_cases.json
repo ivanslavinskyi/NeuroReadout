@@ -1,0 +1,120 @@
+[
+  {
+    "name": "synthetic-existing-eeg-clinical-tools",
+    "synthetic": true,
+    "title": "A clinical EEG report generator evaluated on existing recordings",
+    "abstract": "This computational study evaluates a reporting agent on existing patient EEG recordings. The implemented tools quantify ictal seizure activity, interictal epileptiform discharges and background rhythms. An optimized policy improved overall physician-rated report quality compared with the original policy. No new EEG was recorded and no separate seizure-detection accuracy was reported.",
+    "publication_types": [],
+    "checks": {
+      "includes": {
+        "methods": [
+          "eeg"
+        ],
+        "conditions": [
+          "epilepsy"
+        ],
+        "topic_ids": [
+          "epilepsy"
+        ]
+      },
+      "equals": {
+        "study_design": "computational"
+      },
+      "excludes": {
+        "methods": [
+          "electrophysiology"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic-seizure-mechanism-in-rats",
+    "synthetic": true,
+    "title": "Gene knockdown changes seizure duration in rats",
+    "abstract": "In a rat model of induced status epilepticus, gene knockdown reduced seizure duration compared with control animals. EEG quantified seizures and patch-clamp experiments in cultured neurons measured excitability. No human patients were studied and no sample counts were provided.",
+    "publication_types": [],
+    "checks": {
+      "includes": {
+        "methods": [
+          "eeg",
+          "electrophysiology"
+        ],
+        "conditions": [
+          "epilepsy"
+        ],
+        "topic_ids": [
+          "epilepsy"
+        ],
+        "study_systems": [
+          "animal",
+          "in_vitro"
+        ]
+      },
+      "excludes": {
+        "study_systems": [
+          "human"
+        ]
+      },
+      "equals": {
+        "sample_size": null
+      }
+    }
+  },
+  {
+    "name": "synthetic-control-diagnosis-does-not-establish-topic",
+    "synthetic": true,
+    "title": "Brain MRI measurements in intracranial hypertension",
+    "abstract": "A case-control study compared brain MRI perivascular-space measurements in 20 patients with intracranial hypertension and 20 controls with epilepsy. Epilepsy served only to label the available control group; no seizures, epilepsy diagnosis or treatment were analyzed. Higher regional MRI measures correlated with hypertension severity, while total volume did not.",
+    "publication_types": [],
+    "checks": {
+      "includes": {
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      },
+      "excludes": {
+        "conditions": [
+          "epilepsy"
+        ],
+        "topic_ids": [
+          "epilepsy"
+        ]
+      },
+      "equals": {
+        "study_design": "observational"
+      }
+    }
+  },
+  {
+    "name": "synthetic-model-variant-and-comparator-separation",
+    "synthetic": true,
+    "title": "Two EEG seizure models with different performance endpoints",
+    "abstract": "We evaluated EEG seizure-detection models A and A+ in patient recordings. Model A reduced inference latency tenfold versus baseline B. Model A+ improved sensitivity to 80% versus 60% for B, but did not improve latency. Model C achieved 85% sensitivity. These are distinct variants and comparisons; no other clinical outcomes were evaluated.",
+    "publication_types": [],
+    "checks": {
+      "includes": {
+        "conditions": [
+          "epilepsy"
+        ],
+        "methods": [
+          "eeg"
+        ],
+        "topic_ids": [
+          "epilepsy"
+        ]
+      },
+      "matches": {
+        "key_result": [
+          "80",
+          "60",
+          "85"
+        ]
+      },
+      "excludes": {
+        "study_systems": [
+          "animal"
+        ]
+      }
+    }
+  }
+]

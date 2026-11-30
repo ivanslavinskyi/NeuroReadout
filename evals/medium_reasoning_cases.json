@@ -1,0 +1,50 @@
+[
+  {
+    "name": "corpus-medium-18873",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42264468",
+    "checks": {
+      "matches": {
+        "summary": [
+          "censor",
+          "discrep|inconsisten|conflict|ambigu"
+        ],
+        "primary_outcome": [
+          "censor",
+          "discrep|inconsisten|conflict|ambigu"
+        ]
+      }
+    },
+    "annotation_note": "Retain unresolved source inconsistency: death as censoring versus composite endpoint."
+  },
+  {
+    "name": "corpus-medium-18881",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42267358",
+    "checks": {
+      "matches": {
+        "summary": [
+          "overestimat.*stability"
+        ],
+        "key_result": [
+          "overestimat.*stability"
+        ]
+      }
+    },
+    "annotation_note": "Retain the authors conclusion about analytic overestimation of model stability."
+  },
+  {
+    "name": "corpus-medium-18939",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42267237",
+    "checks": {
+      "equals": {
+        "follow_up": null
+      }
+    },
+    "annotation_note": "Time to seizure is not observation duration; follow_up must be null."
+  }
+]

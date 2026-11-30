@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block content %}
+<section class="hero"><p class="eyebrow">YOUR NEXT DEEP READ</p><h1>Your reading list</h1><p>Keep interesting papers close. Saved on this browser, on this device.</p></section>
+<div class="results-toolbar"><label>Show <select id="library-filter"><option value="all">All saved papers</option><option value="unread">Unread</option><option value="read">Read</option></select></label><button id="export-library" class="secondary">Export saved papers as RIS</button></div>
+<p id="library-status" role="status" class="muted"></p><div id="library-grid" class="article-grid" aria-label="Saved papers"></div>
+{% endblock %}

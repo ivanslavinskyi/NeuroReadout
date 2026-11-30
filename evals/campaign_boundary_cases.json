@@ -1,0 +1,431 @@
+[
+  {
+    "name": "short_source_condition_coverage",
+    "source": "PubMed",
+    "source_id": "43071388",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "study_design": "observational",
+        "sample_size": null,
+        "key_result": null,
+        "limitations": null
+      },
+      "includes": {
+        "conditions": [
+          "multiple_sclerosis"
+        ],
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      },
+      "nonempty": [
+        "population",
+        "research_question"
+      ]
+    }
+  },
+  {
+    "name": "demonstrated_animal_procedure",
+    "source": "PubMed",
+    "source_id": "43062184",
+    "checks": {
+      "equals": {
+        "study_design": "experimental",
+        "topic_status": "matched"
+      },
+      "includes": {
+        "study_systems": [
+          "animal"
+        ],
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      },
+      "nonempty": [
+        "key_result"
+      ],
+      "matches": {
+        "key_result": [
+          "stable|stability",
+          "motion"
+        ]
+      }
+    }
+  },
+  {
+    "name": "multifocus_seizure_review",
+    "source": "PubMed",
+    "source_id": "43081470",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "study_design": "narrative_review"
+      },
+      "includes": {
+        "conditions": [
+          "epilepsy"
+        ],
+        "topic_ids": [
+          "epilepsy"
+        ]
+      },
+      "nonempty": [
+        "key_result"
+      ]
+    }
+  },
+  {
+    "name": "care_gap_is_a_finding",
+    "source": "PubMed",
+    "source_id": "43064029",
+    "checks": {
+      "equals": {
+        "limitations": null,
+        "topic_status": "out_of_scope",
+        "study_design": "observational"
+      },
+      "matches": {
+        "sample_size": [
+          "3[ ,]?315",
+          "44"
+        ],
+        "key_result": [
+          "53",
+          "22"
+        ]
+      }
+    }
+  },
+  {
+    "name": "source_numeric_comparison",
+    "source": "arXiv",
+    "source_id": "2611.32952",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "study_design": "computational",
+        "limitations": null
+      },
+      "includes": {
+        "topic_ids": [
+          "neuroimaging"
+        ],
+        "methods": [
+          "structural_mri",
+          "machine_learning"
+        ]
+      },
+      "excludes": {
+        "conditions": [
+          "glioma"
+        ],
+        "topic_ids": [
+          "glioma"
+        ]
+      },
+      "matches": {
+        "key_result": [
+          "94[.]20",
+          "88[.]53"
+        ]
+      },
+      "not_matches": {
+        "summary": [
+          "within 0[.]6"
+        ],
+        "key_result": [
+          "within 0[.]6"
+        ]
+      }
+    },
+    "annotation_note": "Full-response review showed that keeping the original percent unit still repeats an unresolved derived comparison. Require omission of this ambiguous gap while retaining unambiguous reported metrics; do not invent a replacement gap or presume which FL round it describes. The initial report remains preserved."
+  },
+  {
+    "name": "symptom_is_not_research_focus",
+    "source": "PubMed",
+    "source_id": "43069904",
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "study_design": "case_report",
+        "conditions": []
+      },
+      "nonempty": [
+        "key_result"
+      ]
+    }
+  },
+  {
+    "name": "drug_indication_is_not_research_focus",
+    "source": "PubMed",
+    "source_id": "43077573",
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "conditions": [],
+        "study_design": "computational"
+      },
+      "includes": {
+        "methods": [
+          "computational_modeling"
+        ]
+      }
+    }
+  },
+  {
+    "name": "negative_glioma_association",
+    "source": "PubMed",
+    "source_id": "43078184",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "study_design": "observational"
+      },
+      "includes": {
+        "conditions": [
+          "glioma"
+        ],
+        "topic_ids": [
+          "glioma"
+        ]
+      },
+      "nonempty": [
+        "limitations"
+      ],
+      "matches": {
+        "sample_size": [
+          "467[ ,]?801"
+        ],
+        "follow_up": [
+          "13"
+        ],
+        "key_result": [
+          "0[.]93",
+          "0[.]79",
+          "1[.]08"
+        ]
+      }
+    }
+  },
+  {
+    "name": "planned_study_not_completed",
+    "synthetic": true,
+    "title": "Protocol for a brain MRI trial in Parkinson disease",
+    "abstract": "This paper describes a prospective protocol for a future randomized trial of a training intervention in 60 planned participants with Parkinson disease. Structural brain MRI volumes will be the primary outcome at a six-month reassessment. Recruitment has not begun and no study results are reported.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "study_design": "protocol",
+        "key_result": null
+      },
+      "includes": {
+        "conditions": [
+          "parkinson"
+        ],
+        "methods": [
+          "structural_mri"
+        ],
+        "topic_ids": [
+          "neuroimaging",
+          "neurodegenerative"
+        ]
+      },
+      "matches": {
+        "sample_size": [
+          "60",
+          "plan"
+        ],
+        "follow_up": [
+          "six|6"
+        ]
+      }
+    }
+  },
+  {
+    "name": "procedure_without_study",
+    "synthetic": true,
+    "title": "A procedural guide to mouse brain MRI preparation",
+    "abstract": "This practical guide describes how laboratories can prepare mice for structural brain MRI and select compatible positioning equipment. It provides step-by-step recommendations, not a plan for a future study. No experiments, representative data or observed results are reported.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "study_design": null,
+        "key_result": null,
+        "sample_size": null
+      },
+      "includes": {
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      }
+    }
+  },
+  {
+    "name": "explicit_evidence_limitation",
+    "synthetic": true,
+    "title": "Parkinson disease clinical assessment cohort",
+    "abstract": "An observational cohort studied 80 people with Parkinson disease using clinical motor assessments at baseline and six months. Motor scores were unchanged at reassessment. The authors explicitly identify incomplete follow-up in 20 participants as a limitation that may bias the estimated change.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "study_design": "observational",
+        "topic_status": "matched"
+      },
+      "includes": {
+        "conditions": [
+          "parkinson"
+        ],
+        "methods": [
+          "clinical_assessment"
+        ]
+      },
+      "nonempty": [
+        "limitations",
+        "key_result"
+      ],
+      "matches": {
+        "limitations": [
+          "20|incomplete",
+          "bias"
+        ],
+        "follow_up": [
+          "six|6"
+        ]
+      }
+    }
+  },
+  {
+    "name": "multiple_substantial_review_subjects",
+    "synthetic": true,
+    "title": "A narrative review of biomarkers across neurodegenerative diseases",
+    "abstract": "This narrative review compares diagnostic biomarker mechanisms in Alzheimer disease and Parkinson disease. Separate sections evaluate each disease, explain biomarker differences and discuss their interpretation. Neither disease is the exclusive focus. No pooled sample count or meta-analysis is reported.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "study_design": "narrative_review",
+        "sample_size": null,
+        "topic_status": "matched"
+      },
+      "includes": {
+        "conditions": [
+          "alzheimer",
+          "parkinson"
+        ],
+        "topic_ids": [
+          "neurodegenerative"
+        ]
+      },
+      "excludes": {
+        "conditions": [
+          "dementia"
+        ]
+      }
+    }
+  },
+  {
+    "name": "incidental_disease_does_not_qualify",
+    "synthetic": true,
+    "title": "Cardiac imaging service wait times",
+    "abstract": "An observational survey studied referral-to-scan waiting times for cardiac MRI at 12 hospitals. The median wait was 25 days. One patient had a history of multiple sclerosis and another had epilepsy; these conditions were recorded only as background and were not analysed. The study concerns access to cardiac imaging, not imaging of the nervous system.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "conditions": [],
+        "study_design": "observational"
+      },
+      "matches": {
+        "key_result": [
+          "25"
+        ]
+      }
+    }
+  },
+  {
+    "name": "negative_glioma_trial_preserved",
+    "synthetic": true,
+    "title": "Randomized glioma treatment comparison",
+    "abstract": "In a randomized human trial, 120 adults with glioma received treatment A or treatment B. The primary endpoint was six-month progression-free survival, 40% with A and 42% with B (p=0.72). Treatment A did not demonstrate superiority. The authors state that the trial was not designed to establish equivalence.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "study_design": "randomized_trial",
+        "follow_up": null
+      },
+      "includes": {
+        "conditions": [
+          "glioma"
+        ],
+        "topic_ids": [
+          "glioma"
+        ]
+      },
+      "matches": {
+        "key_result": [
+          "40",
+          "42",
+          "0[.]72"
+        ]
+      },
+      "not_matches": {
+        "title": [
+          "equivalent|similar efficacy"
+        ],
+        "summary": [
+          "demonstrated equivalence"
+        ]
+      }
+    },
+    "annotation_note": "After the first pilot, full-response review exposed a survival endpoint misfiled as follow_up. Added the existing field-rule check; no initial expectation was relaxed. This source has a six-month survival endpoint, not an observation schedule."
+  },
+  {
+    "name": "broad_review_with_incidental_symptom",
+    "synthetic": true,
+    "title": "Antibiotic gastrointestinal tolerability review",
+    "abstract": "This narrative review examines gastrointestinal adverse effects of antibiotics and their management. It compares nausea and diarrhoea rates and mitigation strategies. A background sentence lists headache, rash and seizures among other possible adverse events, but does not analyse them, their mechanisms or their management.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "conditions": [],
+        "study_design": "narrative_review"
+      }
+    }
+  },
+  {
+    "name": "explicit_percentage_point_comparison",
+    "synthetic": true,
+    "title": "Brain MRI classifier benchmark",
+    "abstract": "A computational study evaluated two machine-learning classifiers on 500 structural brain MRI scans. Accuracy was 91.2% for model A and 90.4% for model B. The authors explicitly report a difference of 0.8 percentage points on this same test set. The subjects had no reported disease classification. No statistical uncertainty estimate was reported.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "study_design": "computational",
+        "conditions": [],
+        "topic_status": "matched"
+      },
+      "includes": {
+        "methods": [
+          "machine_learning",
+          "structural_mri"
+        ],
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      },
+      "matches": {
+        "key_result": [
+          "91[.]2",
+          "90[.]4",
+          "0[.]8"
+        ]
+      },
+      "nonempty": [
+        "sample_size"
+      ]
+    },
+    "annotation_note": "Positive control: do retain an explicitly consistent difference on the same test set. Added alongside stricter handling of ambiguous source comparisons."
+  }
+]

@@ -1,0 +1,291 @@
+[
+  {
+    "name": "human_posts_are_observational",
+    "synthetic": true,
+    "title": "Topics in an epilepsy support forum",
+    "abstract": "We analyzed 1200 human-authored posts from an epilepsy support forum using an established topic-modeling package and qualitative coding. The aim was to characterize users' experiences, not to develop or benchmark algorithms. Themes included medication burden and social support. The number of unique users was not determined.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "observational",
+        "topic_status": "matched"
+      },
+      "includes": {
+        "study_systems": [
+          "human"
+        ],
+        "conditions": [
+          "epilepsy"
+        ]
+      },
+      "excludes": {
+        "study_systems": [
+          "in_silico"
+        ]
+      },
+      "matches": {
+        "sample_size": [
+          "1,?200",
+          "post"
+        ]
+      },
+      "not_matches": {
+        "sample_size": [
+          "1,?200 (patients|participants|people)"
+        ]
+      }
+    }
+  },
+  {
+    "name": "human_imaging_algorithm_benchmark",
+    "synthetic": true,
+    "title": "GPU acceleration of diffusion MRI tractography",
+    "abstract": "We developed a GPU implementation of a tractography filtering algorithm and benchmarked it against a CPU reference on empirical diffusion MRI scans from six healthy human volunteers. No simulated data or biological system model was used. Runtime fell from 40 to 8 seconds with identical filtering outputs.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "computational"
+      },
+      "includes": {
+        "study_systems": [
+          "human"
+        ],
+        "methods": [
+          "diffusion_mri"
+        ],
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      },
+      "excludes": {
+        "study_systems": [
+          "in_silico"
+        ],
+        "conditions": [
+          "alzheimer"
+        ]
+      },
+      "matches": {
+        "sample_size": [
+          "six|6"
+        ]
+      }
+    }
+  },
+  {
+    "name": "simulated_model_is_in_silico",
+    "synthetic": true,
+    "title": "Computational simulation of epileptic network dynamics",
+    "abstract": "We developed a biophysical model of an epileptic neuronal network and simulated seizure propagation under different synaptic coupling strengths. No human recordings, animals or tissues were used. Increasing coupling increased propagation speed in the model.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "computational"
+      },
+      "includes": {
+        "study_systems": [
+          "in_silico"
+        ],
+        "conditions": [
+          "epilepsy"
+        ]
+      },
+      "excludes": {
+        "study_systems": [
+          "human",
+          "animal"
+        ]
+      },
+      "matches": {
+        "population": [
+          "model|simulat|network"
+        ]
+      }
+    }
+  },
+  {
+    "name": "bold_cvr_without_task",
+    "synthetic": true,
+    "title": "Hypercapnic BOLD cerebrovascular reactivity in moyamoya",
+    "abstract": "In an observational cohort of eight children with moyamoya, we quantified cerebral cerebrovascular reactivity using BOLD MRI during a 5% CO2 challenge without cognitive tasks. Imaging was repeated 15 months after revascularization. Affected hemispheres had lower baseline reactivity and improved at reassessment. We systematically compared paired regional measurements across the cohort; no individual case narratives were analyzed.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "observational"
+      },
+      "includes": {
+        "methods": [
+          "fmri"
+        ],
+        "topic_ids": [
+          "neuroimaging"
+        ],
+        "study_systems": [
+          "human"
+        ]
+      },
+      "matches": {
+        "follow_up": [
+          "15"
+        ]
+      },
+      "excludes": {
+        "conditions": [
+          "stroke"
+        ]
+      }
+    }
+  },
+  {
+    "name": "survey_context_is_not_method",
+    "synthetic": true,
+    "title": "Preferences for musculoskeletal MRI reporting templates",
+    "abstract": "We surveyed 24 radiologists and trainees about basic template A versus detailed template B for musculoskeletal MRI reporting. No images were acquired, analyzed or scored in this study. Trainees preferred B while faculty preferences were divided. Results describe perceived usefulness, not measured reporting accuracy. Future LLM assistance was proposed but not tested.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "observational",
+        "topic_status": "out_of_scope",
+        "methods": []
+      },
+      "includes": {
+        "study_systems": [
+          "human"
+        ]
+      },
+      "nonempty": [
+        "comparator"
+      ],
+      "matches": {
+        "comparator": [
+          "template|format",
+          "A|basic",
+          "B|detailed"
+        ]
+      },
+      "excludes": {
+        "methods": [
+          "structural_mri",
+          "machine_learning"
+        ]
+      },
+      "not_matches": {
+        "summary": [
+          "improved reporting accuracy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "mixed_prediction_results",
+    "synthetic": true,
+    "title": "Clinical history and cardiovascular prediction",
+    "abstract": "An observational cohort of 500 patients with suspected coronary disease was analyzed using existing random-forest and Cox models. Adding registry history improved binary MACE classification AUROC from 0.70 to 0.76. For time-to-event prediction, Cox C-index worsened from 0.72 to 0.68. The purpose was to characterize prognostic value of the clinical data; no new algorithm or simulation was developed.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "observational",
+        "topic_status": "out_of_scope"
+      },
+      "includes": {
+        "methods": [
+          "machine_learning"
+        ],
+        "study_systems": [
+          "human"
+        ]
+      },
+      "matches": {
+        "title": [
+          "binary|classification|mixed|differ|varied|trade.off|discrimination"
+        ],
+        "summary": [
+          "Cox|time.to.event|C.index",
+          "wors|decreas|declin|lower|reduc"
+        ]
+      },
+      "excludes": {
+        "study_systems": [
+          "in_silico"
+        ]
+      }
+    }
+  },
+  {
+    "name": "statistic_identity_and_followup",
+    "synthetic": true,
+    "title": "Fatigue and disability in a multiple sclerosis cohort",
+    "abstract": "In an observational study of 90 patients with multiple sclerosis, fatigue correlated with disability (Spearman rho = 0.61, p < 0.001). Median follow-up was 16 months. Twelve-month relapse-free survival was 82%. The report presents associations, not causal effects.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "observational"
+      },
+      "includes": {
+        "conditions": [
+          "multiple_sclerosis"
+        ]
+      },
+      "matches": {
+        "key_result": [
+          "Spearman|rho|ρ",
+          "0.61"
+        ],
+        "follow_up": [
+          "16"
+        ]
+      },
+      "not_matches": {
+        "follow_up": [
+          "12|twelve|82|survival"
+        ],
+        "key_result": [
+          "Pearson"
+        ]
+      }
+    }
+  },
+  {
+    "name": "pet_analysis_is_substantive",
+    "synthetic": true,
+    "title": "PET measurements and seizure outcomes in TSC",
+    "abstract": "We analyzed FDG-PET metabolic measurements from 30 patients with tuberous sclerosis complex and epilepsy, comparing epileptogenic and nonepileptogenic cortical tubers. Lower metabolism was associated with epileptogenicity. PET was quantitatively analyzed, not merely used to discover lesions before treatment.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "observational"
+      },
+      "includes": {
+        "methods": [
+          "pet"
+        ],
+        "topic_ids": [
+          "epilepsy",
+          "neuroimaging"
+        ],
+        "conditions": [
+          "epilepsy"
+        ],
+        "study_systems": [
+          "human"
+        ]
+      }
+    }
+  }
+]

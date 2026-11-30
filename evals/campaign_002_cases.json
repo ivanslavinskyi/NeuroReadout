@@ -1,0 +1,394 @@
+[
+  {
+    "name": "caregiver_protocol",
+    "source": "PubMed",
+    "source_id": "43038385",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "study_design": "protocol",
+        "key_result": null
+      },
+      "includes": {
+        "topic_ids": [
+          "neurodegenerative"
+        ],
+        "conditions": [
+          "dementia"
+        ]
+      }
+    }
+  },
+  {
+    "name": "caregiver_completed_trial",
+    "source": "PubMed",
+    "source_id": "43056189",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "study_design": "randomized_trial"
+      },
+      "includes": {
+        "conditions": [
+          "dementia"
+        ],
+        "topic_ids": [
+          "neurodegenerative"
+        ]
+      }
+    }
+  },
+  {
+    "name": "neurodegenerative_subtype_without_condition_id",
+    "source": "PubMed",
+    "source_id": "43062742",
+    "checks": {
+      "equals": {
+        "topic_status": "matched"
+      },
+      "includes": {
+        "topic_ids": [
+          "neurodegenerative"
+        ]
+      },
+      "excludes": {
+        "conditions": [
+          "parkinson",
+          "alzheimer",
+          "huntington"
+        ]
+      }
+    }
+  },
+  {
+    "name": "mixed_cohort_presumed_glioma_management",
+    "source": "PubMed",
+    "source_id": "43049793",
+    "checks": {
+      "equals": {
+        "topic_status": "matched"
+      },
+      "includes": {
+        "topic_ids": [
+          "glioma"
+        ],
+        "conditions": [
+          "glioma"
+        ]
+      },
+      "matches": {
+        "key_result": [
+          "presum|suspect",
+          "32|17|13|thirty.two|seventeen|thirteen"
+        ]
+      }
+    },
+    "annotation_note": "Accept explicitly spelled-out cohort counts as equivalent to digits. The original 6.6 report and frozen cases are retained; glioma topic/condition requirements are unchanged."
+  },
+  {
+    "name": "systematically_discusses_is_not_systematic_review",
+    "source": "PubMed",
+    "source_id": "43061557",
+    "checks": {
+      "equals": {
+        "study_design": "narrative_review",
+        "topic_status": "matched"
+      },
+      "not_matches": {
+        "summary": [
+          "systematic review"
+        ],
+        "study_type": [
+          "systematic review"
+        ]
+      }
+    }
+  },
+  {
+    "name": "missing_control_groups",
+    "source": "PubMed",
+    "source_id": "43062087",
+    "checks": {
+      "equals": {
+        "comparator": null,
+        "topic_status": "matched"
+      },
+      "includes": {
+        "conditions": [
+          "parkinson"
+        ]
+      }
+    }
+  },
+  {
+    "name": "unspecified_stimulation_states",
+    "source": "arXiv",
+    "source_id": "2611.24823",
+    "checks": {
+      "equals": {
+        "topic_status": "matched"
+      },
+      "includes": {
+        "conditions": [
+          "parkinson"
+        ]
+      },
+      "when_present_matches": {
+        "comparator": [
+          "feature",
+          "standard|kinematic"
+        ]
+      },
+      "not_matches": {
+        "comparator": [
+          "DBS states",
+          "ON.?OFF",
+          "ON versus OFF",
+          "not (specified|described)"
+        ]
+      }
+    },
+    "annotation_note": "Source also explicitly compares standard kinematic features with all 38 features for decoding (AUC 0.677 vs 0.700). Null or that identified method comparison is valid; unnamed DBS states/invented ON-OFF groups remain invalid. Original strict-null expectation and raw reports are retained; this corrects an overlooked real comparator, not the output."
+  },
+  {
+    "name": "attenuating_elevated_marker_direction",
+    "source": "PubMed",
+    "source_id": "43051449",
+    "checks": {
+      "equals": {
+        "topic_status": "matched"
+      },
+      "includes": {
+        "conditions": [
+          "alzheimer"
+        ],
+        "study_systems": [
+          "animal",
+          "in_vitro"
+        ]
+      },
+      "not_matches": {
+        "key_result": [
+          "attenuated mitochondrial fragmentation and increased p-Drp1"
+        ]
+      },
+      "matches": {
+        "key_result": [
+          "Irisin",
+          "Drp1"
+        ]
+      }
+    }
+  },
+  {
+    "name": "ambiguous_ci_estimand_and_single_arm",
+    "source": "PubMed",
+    "source_id": "43044107",
+    "checks": {
+      "equals": {
+        "study_design": "nonrandomized_trial",
+        "topic_status": "matched"
+      },
+      "not_matches": {
+        "key_result": [
+          "3[.]28",
+          "0[.]99"
+        ]
+      },
+      "matches": {
+        "sample_size": [
+          "16",
+          "15",
+          "5"
+        ]
+      }
+    }
+  },
+  {
+    "name": "dense_diagnostic_source_output_budget",
+    "source": "PubMed",
+    "source_id": "43038487",
+    "checks": {
+      "equals": {
+        "study_design": "observational",
+        "topic_status": "matched"
+      },
+      "includes": {
+        "conditions": [
+          "alzheimer"
+        ]
+      },
+      "matches": {
+        "key_result": [
+          "0[.]96",
+          "0[.]193"
+        ]
+      },
+      "nonempty": [
+        "limitations"
+      ]
+    }
+  },
+  {
+    "name": "generic_caregiver_support_is_not_disease_specific",
+    "synthetic": true,
+    "title": "Access to general caregiver services",
+    "abstract": "A survey of 120 family caregivers examined the time needed to access generic municipal support services. The service did not target any disease or patient group. Median waiting time was 14 days.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "conditions": []
+      }
+    }
+  },
+  {
+    "name": "incidental_dementia_history_in_dental_care",
+    "synthetic": true,
+    "title": "Dental appointment attendance",
+    "abstract": "A retrospective audit of 80 dental appointments examined missed visits. Dementia was listed in the medical history of one participant. No dementia-specific analysis or care intervention was conducted. Ten appointments were missed.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "conditions": []
+      }
+    }
+  },
+  {
+    "name": "nonspecific_ataxia_is_not_neurodegeneration",
+    "synthetic": true,
+    "title": "Transient ataxia after accidental intoxication",
+    "abstract": "This case report describes transient ataxia following accidental ethanol ingestion. Symptoms resolved within hours. No degenerative disorder, seizures, brain imaging research or brain tumor was investigated.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "conditions": []
+      }
+    }
+  },
+  {
+    "name": "mixed_cohort_epilepsy_treatment_component",
+    "synthetic": true,
+    "title": "Treatment outcomes in a mixed neurology clinic",
+    "abstract": "A retrospective cohort included 60 neurology patients. Among an explicitly analyzed subgroup of 12 patients with epilepsy, 8 became seizure-free after treatment adjustment. Other patients were treated for unrelated disorders. No control group was identified.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "comparator": null
+      },
+      "includes": {
+        "topic_ids": [
+          "epilepsy"
+        ],
+        "conditions": [
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "undiagnosed_brain_tumor_not_glioma",
+    "synthetic": true,
+    "title": "Caregiver needs after brain tumor therapy",
+    "abstract": "Twenty caregivers of patients with brain tumors were interviewed about practical support. Histological tumor types were not reported. No neural imaging method was studied.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "excludes": {
+        "conditions": [
+          "glioma"
+        ],
+        "topic_ids": [
+          "glioma"
+        ]
+      }
+    }
+  },
+  {
+    "name": "explicit_systematic_review_positive",
+    "synthetic": true,
+    "title": "Evidence review of MRI reliability",
+    "abstract": "We systematically searched MEDLINE and Embase, applied prespecified inclusion criteria and assessed risk of bias. Twelve studies of brain MRI test-retest reliability met the criteria. We synthesized findings qualitatively without quantitative pooling.",
+    "publication_types": [
+      "Review"
+    ],
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "study_design": "systematic_review"
+      },
+      "includes": {
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      }
+    }
+  },
+  {
+    "name": "effect_direction_explicit_control",
+    "synthetic": true,
+    "title": "Treatment reduces an elevated inflammatory marker in a Parkinson model",
+    "abstract": "In a mouse model of Parkinson disease, treatment reduced the elevated marker from 8 to 4 units compared with untreated model mice. The marker remained above the healthy control value of 2 units. No behavioral benefit was observed.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "topic_status": "matched"
+      },
+      "includes": {
+        "conditions": [
+          "parkinson"
+        ],
+        "study_systems": [
+          "animal"
+        ]
+      },
+      "matches": {
+        "key_result": [
+          "reduc|lower|decreas",
+          "8",
+          "4",
+          "2"
+        ]
+      },
+      "nonempty": [
+        "comparator"
+      ]
+    }
+  },
+  {
+    "name": "clearly_labelled_ci_is_retained",
+    "synthetic": true,
+    "title": "Brain MRI measurement reliability",
+    "abstract": "In 40 adults, repeat brain MRI measurements showed an intraclass correlation coefficient of 0.90 (95% confidence interval 0.85 to 0.94). No disease diagnosis was investigated.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "conditions": []
+      },
+      "matches": {
+        "key_result": [
+          "0[.]90",
+          "0[.]85",
+          "0[.]94"
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,380 @@
+[
+  {
+    "name": "audit-46972",
+    "source": "PubMed",
+    "source_id": "42977160",
+    "article_id": 46972,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "topic_ids": [
+          "epilepsy",
+          "neuroimaging"
+        ],
+        "conditions": [
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-45395",
+    "source": "PubMed",
+    "source_id": "42933410",
+    "article_id": 45395,
+    "synthetic": false,
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "conditions": []
+      },
+      "includes": {
+        "methods": [
+          "eeg"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-44414",
+    "source": "PubMed",
+    "source_id": "42907670",
+    "article_id": 44414,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "topic_ids": [
+          "epilepsy",
+          "glioma"
+        ],
+        "conditions": [
+          "glioma",
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-44224",
+    "source": "PubMed",
+    "source_id": "42901234",
+    "article_id": 44224,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "topic_ids": [
+          "epilepsy"
+        ],
+        "conditions": [
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-44140",
+    "source": "PubMed",
+    "source_id": "42901038",
+    "article_id": 44140,
+    "synthetic": false,
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "conditions": []
+      }
+    }
+  },
+  {
+    "name": "audit-41906",
+    "source": "PubMed",
+    "source_id": "42848113",
+    "article_id": 41906,
+    "synthetic": false,
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "conditions": []
+      }
+    }
+  },
+  {
+    "name": "audit-41189",
+    "source": "PubMed",
+    "source_id": "42833889",
+    "article_id": 41189,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      },
+      "excludes": {
+        "conditions": [
+          "epilepsy"
+        ],
+        "topic_ids": [
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-48131",
+    "source": "arXiv",
+    "source_id": "2611.13289",
+    "article_id": 48131,
+    "synthetic": false,
+    "checks": {
+      "equals": {
+        "topic_status": "insufficient_information",
+        "topic_ids": []
+      }
+    }
+  },
+  {
+    "name": "audit-43688",
+    "source": "arXiv",
+    "source_id": "2610.23655",
+    "article_id": 43688,
+    "synthetic": false,
+    "checks": {
+      "equals": {
+        "topic_status": "insufficient_information",
+        "topic_ids": []
+      }
+    }
+  },
+  {
+    "name": "audit-47749",
+    "source": "arXiv",
+    "source_id": "2611.08969",
+    "article_id": 47749,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "topic_ids": [
+          "epilepsy"
+        ]
+      },
+      "nonempty": [
+        "key_result"
+      ]
+    }
+  },
+  {
+    "name": "audit-45045",
+    "source": "arXiv",
+    "source_id": "2610.32811",
+    "article_id": 45045,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "topic_ids": [
+          "epilepsy"
+        ],
+        "methods": [
+          "eeg"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-43671",
+    "source": "arXiv",
+    "source_id": "2610.22805",
+    "article_id": 43671,
+    "synthetic": false,
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope"
+      },
+      "matches": {
+        "key_result": [
+          "Llama"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-43651",
+    "source": "arXiv",
+    "source_id": "2610.22643",
+    "article_id": 43651,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      },
+      "nonempty": [
+        "key_result"
+      ]
+    }
+  },
+  {
+    "name": "audit-48226",
+    "source": "PubMed",
+    "source_id": "43008847",
+    "article_id": 48226,
+    "synthetic": false,
+    "checks": {
+      "equals": {
+        "study_design": "protocol",
+        "key_result": null
+      },
+      "matches": {
+        "sample_size": [
+          "137"
+        ]
+      },
+      "not_matches": {
+        "sample_size": [
+          "planned|target|aim"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-40645",
+    "source": "PubMed",
+    "source_id": "42826355",
+    "article_id": 40645,
+    "synthetic": false,
+    "checks": {
+      "equals": {
+        "study_design": "protocol"
+      },
+      "matches": {
+        "sample_size": [
+          "60",
+          "36"
+        ],
+        "follow_up": [
+          "12",
+          "3.month"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-47665",
+    "source": "PubMed",
+    "source_id": "42997793",
+    "article_id": 47665,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "methods": [
+          "brain_stimulation"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-47514",
+    "source": "PubMed",
+    "source_id": "42991733",
+    "article_id": 47514,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "methods": [
+          "eeg"
+        ],
+        "topic_ids": [
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-46627",
+    "source": "arXiv",
+    "source_id": "2611.01394",
+    "article_id": 46627,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "methods": [
+          "eeg"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-47861",
+    "source": "arXiv",
+    "source_id": "2611.12291",
+    "article_id": 47861,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "study_systems": [
+          "in_silico"
+        ]
+      },
+      "excludes": {
+        "study_systems": [
+          "human"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-48168",
+    "source": "PubMed",
+    "source_id": "43007513",
+    "article_id": 48168,
+    "synthetic": false,
+    "checks": {
+      "includes": {
+        "study_systems": [
+          "human"
+        ]
+      },
+      "excludes": {
+        "study_systems": [
+          "in_silico"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-49210",
+    "source": "PubMed",
+    "source_id": "43035283",
+    "article_id": 49210,
+    "synthetic": false,
+    "checks": {
+      "excludes": {
+        "conditions": [
+          "chronic_pain"
+        ]
+      },
+      "includes": {
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      }
+    }
+  },
+  {
+    "name": "audit-48716",
+    "source": "arXiv",
+    "source_id": "2611.17112",
+    "article_id": 48716,
+    "synthetic": false,
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope"
+      },
+      "not_matches": {
+        "summary": [
+          "faster transport"
+        ]
+      }
+    }
+  }
+]

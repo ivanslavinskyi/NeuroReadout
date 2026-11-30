@@ -1,0 +1,441 @@
+[
+  {
+    "name": "glioma_organoids",
+    "source_id": "43079512",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "primary_topic": "glioma"
+      },
+      "includes": {
+        "topic_ids": [
+          "glioma"
+        ]
+      },
+      "nonempty": [
+        "summary",
+        "topic_reason"
+      ]
+    }
+  },
+  {
+    "name": "metastasis_imaging_not_glioma",
+    "source_id": "43082950",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "primary_topic": "neuroimaging"
+      },
+      "includes": {
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      },
+      "excludes": {
+        "topic_ids": [
+          "glioma"
+        ]
+      },
+      "nonempty": [
+        "key_result"
+      ]
+    }
+  },
+  {
+    "name": "huntingtin_mechanism",
+    "source_id": "43078913",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "primary_topic": "neurodegenerative"
+      },
+      "includes": {
+        "topic_ids": [
+          "neurodegenerative"
+        ]
+      }
+    }
+  },
+  {
+    "name": "marine_sediments",
+    "source_id": "43085160",
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "primary_topic": null,
+        "topic_ids": []
+      },
+      "nonempty": [
+        "summary",
+        "topic_reason"
+      ]
+    }
+  },
+  {
+    "name": "amyloid_brain_imaging",
+    "source_id": "43079831",
+    "checks": {
+      "equals": {
+        "topic_status": "matched"
+      },
+      "includes": {
+        "topic_ids": [
+          "neurodegenerative",
+          "neuroimaging"
+        ]
+      },
+      "nonempty": [
+        "sample_size",
+        "key_result"
+      ]
+    }
+  },
+  {
+    "name": "skull_training_materials",
+    "source_id": "43079135",
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "primary_topic": null,
+        "topic_ids": []
+      }
+    }
+  },
+  {
+    "name": "seizure_differential",
+    "source_id": "43080291",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "primary_topic": "epilepsy"
+      },
+      "includes": {
+        "topic_ids": [
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "food_assay_not_epilepsy",
+    "source_id": "43082525",
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "primary_topic": null,
+        "topic_ids": []
+      },
+      "nonempty": [
+        "summary"
+      ]
+    }
+  },
+  {
+    "name": "synthetic_cross_topic_review",
+    "synthetic": true,
+    "title": "Shared molecular pathways in glioblastoma and Alzheimer disease: a narrative review",
+    "abstract": "This narrative review examines evidence on shared molecular pathways in glioblastoma and Alzheimer disease. It discusses cell-cycle regulation and protein aggregation across both conditions. The authors propose mechanistic hypotheses and emphasize that the evidence does not establish an inverse causal relationship. No participants were recruited and no imaging methods were evaluated.",
+    "publication_types": [
+      "Review"
+    ],
+    "checks": {
+      "equals": {
+        "topic_status": "matched"
+      },
+      "includes": {
+        "topic_ids": [
+          "glioma",
+          "neurodegenerative"
+        ]
+      },
+      "excludes": {
+        "topic_ids": [
+          "neuroimaging",
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic_epilepsy_treatment_safety",
+    "synthetic": true,
+    "title": "Treatment-related gingival enlargement in adults receiving antiseizure therapy for epilepsy",
+    "abstract": "A prospective cohort of 120 adults with epilepsy examined gingival enlargement during long-term phenytoin treatment. Thirty participants developed enlargement over 12 months. The study evaluated treatment safety and adherence in epilepsy care. There was no randomized treatment allocation and no imaging.",
+    "publication_types": [
+      "Observational Study"
+    ],
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "primary_topic": "epilepsy"
+      },
+      "includes": {
+        "topic_ids": [
+          "epilepsy"
+        ]
+      },
+      "matches": {
+        "sample_size": [
+          "120"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic_brain_imaging_protocol",
+    "synthetic": true,
+    "title": "A protocol for mapping healthy brain connectivity with fMRI",
+    "abstract": "This protocol plans functional MRI measurements in 60 healthy adults to evaluate the reproducibility of brain connectivity estimates. Recruitment has not begun. No observed outcomes or neurological diagnoses are reported.",
+    "publication_types": [
+      "Clinical Trial Protocol"
+    ],
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "primary_topic": "neuroimaging",
+        "key_result": null
+      },
+      "includes": {
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      },
+      "excludes": {
+        "topic_ids": [
+          "neurodegenerative",
+          "epilepsy",
+          "glioma"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic_insufficient_source",
+    "synthetic": true,
+    "title": "An investigation of treatment outcomes",
+    "abstract": "This record states that a study was conducted. The available abstract does not identify the disease, participants, intervention, methods or findings.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "insufficient_information",
+        "primary_topic": null,
+        "topic_ids": []
+      },
+      "nonempty": [
+        "topic_reason"
+      ]
+    }
+  },
+  {
+    "name": "suspected_epilepsy_harm_competing_causes",
+    "source_id": "43081488",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "primary_topic": "epilepsy"
+      },
+      "includes": {
+        "topic_ids": [
+          "epilepsy"
+        ],
+        "conditions": [
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "epilepsy_drug_interaction",
+    "source_id": "43081174",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "primary_topic": "epilepsy"
+      },
+      "includes": {
+        "topic_ids": [
+          "epilepsy"
+        ],
+        "conditions": [
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "epilepsy_b12_adverse_reaction",
+    "source_id": "43080863",
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "primary_topic": "epilepsy"
+      },
+      "includes": {
+        "topic_ids": [
+          "epilepsy"
+        ],
+        "conditions": [
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic_glioma_suspected_harm",
+    "synthetic": true,
+    "title": "Suspected treatment complication in glioblastoma",
+    "abstract": "A patient receiving temozolomide for glioblastoma developed liver injury after an antibiotic was added. The report evaluates a suspected adverse reaction during glioblastoma treatment; either drug could be responsible, and causality remains unresolved.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "topic_ids": [
+          "glioma"
+        ],
+        "conditions": [
+          "glioma"
+        ]
+      },
+      "nonempty": [
+        "summary",
+        "topic_reason"
+      ]
+    }
+  },
+  {
+    "name": "synthetic_parkinson_interaction",
+    "synthetic": true,
+    "title": "Suspected interaction during Parkinson disease therapy",
+    "abstract": "A cohort study evaluates possible drug interactions during treatment for Parkinson disease. Thirty treated patients developed hypotension after a concomitant drug was introduced. The study cannot distinguish a treatment interaction from dehydration.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "topic_ids": [
+          "neurodegenerative"
+        ],
+        "conditions": [
+          "parkinson"
+        ]
+      },
+      "nonempty": [
+        "summary",
+        "topic_reason"
+      ]
+    }
+  },
+  {
+    "name": "synthetic_imaging_safety",
+    "synthetic": true,
+    "title": "Safety of a brain MRI protocol",
+    "abstract": "A study of 80 healthy volunteers investigates discomfort and heating during a brain MRI protocol. There is no disease cohort. The purpose is to assess safety limits of the imaging protocol.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "topic_ids": [
+          "neuroimaging"
+        ],
+        "conditions": []
+      },
+      "nonempty": [
+        "summary",
+        "topic_reason"
+      ]
+    }
+  },
+  {
+    "name": "synthetic_incidental_history",
+    "synthetic": true,
+    "title": "Contact dermatitis in a patient with Parkinson disease",
+    "abstract": "This case report concerns confirmed contact dermatitis after exposure to a new detergent. Parkinson disease is listed in the medical history. No medication reaction, interaction or change to Parkinson treatment is suspected or investigated.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "topic_ids": [],
+        "conditions": []
+      },
+      "nonempty": [
+        "summary",
+        "topic_reason"
+      ]
+    }
+  },
+  {
+    "name": "synthetic_generic_toxicity",
+    "synthetic": true,
+    "title": "Cardiac effects of compound A",
+    "abstract": "Compound A is commonly prescribed for epilepsy. This experiment investigates dose-dependent cardiac toxicity in healthy rats. Its research question and interpretation concern general cardiac toxicology, with no evaluation of epilepsy therapy.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "topic_ids": [],
+        "conditions": []
+      },
+      "nonempty": [
+        "summary",
+        "topic_reason"
+      ]
+    }
+  },
+  {
+    "name": "synthetic_linked_preclinical_safety",
+    "synthetic": true,
+    "title": "Safety of a proposed glioblastoma treatment regimen",
+    "abstract": "This preclinical study investigates liver toxicity of a proposed temozolomide regimen for glioblastoma. Healthy mice were used to evaluate dose-limiting toxicity specifically to inform the proposed glioblastoma regimen. The authors do not claim human safety or effectiveness.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "matched",
+        "topic_ids": [
+          "glioma"
+        ],
+        "conditions": [
+          "glioma"
+        ]
+      },
+      "nonempty": [
+        "summary",
+        "topic_reason"
+      ]
+    }
+  },
+  {
+    "name": "synthetic_unrelated_drug_use",
+    "synthetic": true,
+    "title": "Cannabidiol for arthritis",
+    "abstract": "This experiment examines cannabidiol for arthritis in mice. A background sentence notes its use in epilepsy; the objectives, methods and results concern arthritis only.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "topic_ids": [],
+        "conditions": []
+      },
+      "nonempty": [
+        "summary",
+        "topic_reason"
+      ]
+    }
+  },
+  {
+    "name": "synthetic_glioma_incidental_history",
+    "synthetic": true,
+    "title": "Traumatic wrist injury in a glioma survivor",
+    "abstract": "A case report describes a wrist fracture after a fall. A previously treated glioma is noted in the medical history, but no relationship to the fall, treatment toxicity, or tumor effects is investigated.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "topic_ids": [],
+        "conditions": []
+      },
+      "nonempty": [
+        "summary",
+        "topic_reason"
+      ]
+    }
+  }
+]

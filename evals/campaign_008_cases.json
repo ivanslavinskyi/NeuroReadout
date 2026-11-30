@@ -1,0 +1,58 @@
+[
+  {
+    "name": "corpus-008-51232",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "43081174",
+    "checks": {
+      "equals": {
+        "follow_up": null
+      }
+    },
+    "annotation_note": "Symptom resolution within 48 hours is a time-to-event finding, not a stated observation interval."
+  },
+  {
+    "name": "corpus-008-51135",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "43084253",
+    "checks": {
+      "matches": {
+        "follow_up": [
+          "2.week",
+          "(?i)(during|intervention)"
+        ]
+      },
+      "not_matches": {
+        "follow_up": [
+          "(?i)after.*intervention"
+        ]
+      }
+    },
+    "annotation_note": "Explicit continuous observation and daily assessments establish the observation interval; do not infer any follow-up after the intervention."
+  },
+  {
+    "name": "corpus-008-50626",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "43071545",
+    "checks": {
+      "equals": {
+        "study_design": null
+      }
+    },
+    "annotation_note": "A laboratory collection procedure without a planned study or empirical results is not a prospective study protocol."
+  },
+  {
+    "name": "corpus-008-3208",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "41089281",
+    "checks": {
+      "equals": {
+        "study_design": "observational"
+      }
+    },
+    "annotation_note": "A systematically analyzed retrospective clinical cohort with pooled surgical outcomes is observational; sample size alone does not make it a case report."
+  }
+]

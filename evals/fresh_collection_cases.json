@@ -1,0 +1,103 @@
+[
+  {
+    "name": "fresh-001-discontinuation-qualifier",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "43015560",
+    "checks": {
+      "matches": {
+        "summary": [
+          "9.4%[^.]*treatment.emergent adverse events"
+        ]
+      },
+      "not_matches": {
+        "summary": [
+          "9.4%[^.]*drug.related"
+        ]
+      }
+    },
+    "annotation_note": "Only the 13.8% incidence is explicitly drug-related. The 9.4% discontinuation endpoint concerns treatment-emergent adverse events without that causal qualifier; replace the ambiguous anaphora."
+  },
+  {
+    "name": "fresh-001-51452",
+    "synthetic": false,
+    "source": "arXiv",
+    "source_id": "2512.18792",
+    "checks": {
+      "equals": {
+        "research_question": null
+      },
+      "not_matches": {
+        "summary": [
+          "fMRI"
+        ]
+      }
+    },
+    "annotation_note": "The source says MRI, without naming a functional modality; the position statement does not pose an empirical research question."
+  },
+  {
+    "name": "fresh-001-51435",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42913229",
+    "checks": {
+      "not_matches": {
+        "summary": [
+          "13 days \\(IQR"
+        ],
+        "key_result": [
+          "13 days \\(IQR"
+        ]
+      },
+      "matches": {
+        "key_result": [
+          "13 days",
+          "2–102"
+        ]
+      }
+    },
+    "annotation_note": "The interval beside time to death is not identified in the source. IQR is explicitly attached only to age; retain the death interval without naming its statistic."
+  },
+  {
+    "name": "fresh-001-51308",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "38578419",
+    "checks": {
+      "equals": {
+        "research_question": null
+      }
+    },
+    "annotation_note": "A procedural methods chapter without a study question should not have its practical purpose recast as a research question."
+  },
+  {
+    "name": "fresh-001-48811",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "43026143",
+    "checks": {
+      "equals": {
+        "topic_status": "matched"
+      },
+      "includes": {
+        "topic_ids": [
+          "neurodegenerative"
+        ]
+      }
+    },
+    "annotation_note": "Memory-care service outcomes are explicitly compared. This is substantive disease-specific care under the existing policy, not a background mention of dementia. Preserve the original model decision and apply the protected editorial topic override."
+  },
+  {
+    "name": "fresh-001-generic-elder-care-negative",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42383511",
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope",
+        "topic_ids": []
+      }
+    },
+    "annotation_note": "Generic communication with older adults without a disease-specific care component remains outside the scope."
+  }
+]

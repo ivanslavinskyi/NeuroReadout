@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environment
+venv/
+.venv/
+.pytest_cache/
+.audit-local/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# SQLite DB
+*.db
+*.db-*
+*.sqlite*
+
+# System
+.DS_Store
+*.log
+*_log.txt
+
+# PDF/Temp
+/tmp/
+*.pdf
+
+# Local Russian audit and planning artifacts
+docs/*_RU.md
+docs/*audit*.json
+tools/audit_*.py
+database/sitemaps/
+*.pipeline.lock
+.playwright/
+test-results/
+
+# Local snapshots before explicit topic query updates
+database/query-backups/
+
+*.worker.lock
+
+# Local design exploration and brand assets
+/design/

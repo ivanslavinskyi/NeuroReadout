@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="research-tools">
+<h1>Compare research</h1>
+<p>Select two to four papers from the feed or reading list. Compare what the available source text reports, then consult the originals.</p>
+<p class="small muted">Different populations, designs and outcomes may not be directly comparable. This view does not pool results or rank evidence.</p>
+<div class="detail-actions"><a href="/" class="button secondary">Choose papers</a><button type="button" id="clear-comparison" class="secondary">Clear selection</button></div>
+{% if unavailable %}<p role="status">{{ unavailable }} selected paper(s) are unavailable.</p>{% endif %}
+{% if papers|length < 2 %}<p>Select at least two available papers for a comparison.</p>{% endif %}
+<div class="comparison-grid">
+{% for a in papers %}<article class="panel comparison-paper">
+<span class="topic-label topic-{{ a.category_id }}">{{ a.category_name }}</span>
+<h2><a href="{{ a.path }}">{{ a.title }}</a></h2><p class="small muted">{{ a.source }} · {{ a.date_label }}</p>
+{% if a.source_text_notice %}<p class="small muted">{{ a.source_text_notice }}</p>{% endif %}
+{% if a.source_status %}<p class="source-alert">Source status: {{ a.source_status }}</p>{% endif %}
+{% if a.content_version < 2 %}<p class="status-note">Structured data has not been prepared for this paper yet.</p>{% endif %}
+<dl class="research-facts">
+{% for key, label in [('research_question','Research question'),('study_type','Study design'),('population','Population / model'),('sample_size','Sample size'),('comparator','Comparator'),('key_result','Main result'),('limitations','Reported limitations'),('primary_outcome','Primary outcome'),('follow_up','Follow-up')] %}
+{% if a[key] or a.content_version >= (3 if key in ['primary_outcome','follow_up'] else 2) %}<dt>{{ label }}</dt><dd>{{ a[key] or 'Not reported in the available source text' }}</dd>{% endif %}{% endfor %}
+{% for facet, labels in a.facet_labels.items() %}{% if labels %}<dt>{{ facet|replace('_',' ')|title }}</dt><dd>{{ labels|join(', ') }}</dd>{% endif %}{% endfor %}</dl><details><summary>Read summary</summary><p>{{ a.summary or ('No summary is available for this record.' if a.summary_unavailable else 'Summary is being prepared.') }}</p></details>
+<div class="detail-actions"><button class="compare-button secondary" data-id="{{ a.id }}" aria-pressed="true">Remove from comparison</button>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Original source ↗</a>{% endif %}</div>
+</article>{% endfor %}</div>
+<p class="small muted">Older summaries may not contain structured fields. Missing values are not inferred or generated when you open this page.</p>
+</section>
+{% endblock %}

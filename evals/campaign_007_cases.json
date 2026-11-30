@@ -1,0 +1,69 @@
+[
+  {
+    "name": "corpus-007-17790",
+    "synthetic": false,
+    "source": "arXiv",
+    "source_id": "2605.30387",
+    "checks": {
+      "equals": {
+        "study_systems": []
+      },
+      "includes": {
+        "methods": [
+          "fmri",
+          "machine_learning"
+        ],
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      }
+    },
+    "annotation_note": "Generating synthetic BOLD data for augmentation does not establish an explicitly simulated physiological study system. Do not infer human dataset provenance either."
+  },
+  {
+    "name": "corpus-007-13667",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42127994",
+    "checks": {
+      "includes": {
+        "study_systems": [
+          "human"
+        ]
+      },
+      "equals": {
+        "conditions": [],
+        "topic_ids": []
+      }
+    },
+    "annotation_note": "Wearable assessment of people with neurogenic dysphagia is human empirical evidence, including when synthesized in a review. Parkinson disease is only a background example and remains untagged."
+  },
+  {
+    "name": "corpus-007-14457",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42151089",
+    "checks": {
+      "not_matches": {
+        "summary": [
+          "median Hopkins"
+        ],
+        "key_result": [
+          "Median delayed-recall"
+        ]
+      },
+      "matches": {
+        "summary": [
+          "14.9",
+          "14.1",
+          "13.7",
+          "median follow-up was 11.1"
+        ],
+        "follow_up": [
+          "11.1"
+        ]
+      }
+    },
+    "annotation_note": "The abstract lists cognitive scores with parenthetical values without naming their statistic. Remove the inferred median label for these scores; retain explicitly stated median follow-up and survival."
+  }
+]

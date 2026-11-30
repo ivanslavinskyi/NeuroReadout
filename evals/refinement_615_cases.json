@@ -1,0 +1,406 @@
+[
+  {
+    "name": "corpus-612-35050",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42683799",
+    "checks": {
+      "equals": {
+        "limitations": null,
+        "conditions": [],
+        "topic_ids": []
+      }
+    }
+  },
+  {
+    "name": "corpus-612-39160",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42790499",
+    "checks": {
+      "equals": {
+        "limitations": null,
+        "topic_ids": []
+      }
+    }
+  },
+  {
+    "name": "corpus-612-39133",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42790402",
+    "checks": {
+      "equals": {
+        "study_design": null
+      },
+      "includes": {
+        "conditions": [
+          "alzheimer"
+        ],
+        "topic_ids": [
+          "neurodegenerative"
+        ]
+      }
+    }
+  },
+  {
+    "name": "corpus-612-33298",
+    "synthetic": false,
+    "source": "arXiv",
+    "source_id": "2608.22008",
+    "checks": {
+      "matches": {
+        "sample_size": [
+          "14",
+          "interview"
+        ]
+      },
+      "not_matches": {
+        "sample_size": [
+          "14 (?:unique )?(?:participants|people|interviewees)"
+        ]
+      },
+      "includes": {
+        "conditions": [
+          "dementia"
+        ],
+        "topic_ids": [
+          "neurodegenerative"
+        ]
+      }
+    }
+  },
+  {
+    "name": "corpus-612-34356",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42667844",
+    "checks": {
+      "not_matches": {
+        "title": [
+          "additional amygdala (?:abnormalities|lesions)"
+        ]
+      },
+      "includes": {
+        "conditions": [
+          "epilepsy"
+        ],
+        "topic_ids": [
+          "epilepsy",
+          "neuroimaging"
+        ]
+      }
+    }
+  },
+  {
+    "name": "corpus-612-35180",
+    "synthetic": false,
+    "source": "PubMed",
+    "source_id": "42685191",
+    "checks": {
+      "includes": {
+        "study_systems": [
+          "in_silico"
+        ]
+      },
+      "excludes": {
+        "study_systems": [
+          "human"
+        ]
+      },
+      "equals": {
+        "topic_ids": []
+      }
+    }
+  },
+  {
+    "name": "corpus-612-37368",
+    "synthetic": false,
+    "source": "arXiv",
+    "source_id": "2609.15524",
+    "checks": {
+      "matches": {
+        "sample_size": [
+          "1,?351",
+          "train"
+        ]
+      },
+      "nonempty": [
+        "seo_description"
+      ],
+      "equals": {
+        "topic_status": "insufficient_information",
+        "topic_ids": []
+      },
+      "excludes": {
+        "study_systems": [
+          "in_silico",
+          "human"
+        ]
+      }
+    }
+  },
+  {
+    "name": "corpus-612-32246",
+    "synthetic": false,
+    "source": "arXiv",
+    "source_id": "2608.19034",
+    "checks": {
+      "equals": {
+        "study_design": null
+      },
+      "includes": {
+        "methods": [
+          "fmri",
+          "brain_stimulation"
+        ],
+        "study_systems": [
+          "human"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic-612-reported-limitation",
+    "synthetic": true,
+    "title": "A small imaging study with explicitly stated limitations",
+    "abstract": "Resting-state fMRI was measured in 18 healthy adults. Regional connectivity was associated with reaction time. The authors state that the small sample limits generalizability and that causal direction remains unresolved after this analysis.",
+    "publication_types": [],
+    "checks": {
+      "nonempty": [
+        "limitations"
+      ],
+      "includes": {
+        "methods": [
+          "fmri"
+        ],
+        "study_systems": [
+          "human"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic-612-randomized-crossover",
+    "synthetic": true,
+    "title": "Randomized sham-controlled TMS crossover",
+    "abstract": "Twenty healthy adults received active TMS and sham in a randomized crossover order. Motor reaction time was shorter after active stimulation than sham. No limitations or follow-up times were reported.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "study_design": "randomized_trial"
+      }
+    }
+  },
+  {
+    "name": "synthetic-612-nonrandom-allocation",
+    "synthetic": true,
+    "title": "Nonrandom allocation in a stimulation pilot",
+    "abstract": "A clinical pilot assigned 24 adults with Parkinson disease nonrandomly by appointment availability to stimulation or usual care. Clinical motor scores improved in the stimulation group. No randomization was used.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "study_design": "nonrandomized_trial"
+      }
+    }
+  },
+  {
+    "name": "synthetic-612-single-arm",
+    "synthetic": true,
+    "title": "Single-arm sensory stimulation feasibility",
+    "abstract": "An explicitly single-arm clinical pilot delivered one stimulation session to 12 adults with Alzheimer disease, with no sham or comparison intervention. All participants completed the session without serious adverse events.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "study_design": "nonrandomized_trial"
+      },
+      "includes": {
+        "conditions": [
+          "alzheimer"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic-612-repeat-interviews",
+    "synthetic": true,
+    "title": "Repeated interviews about dementia care",
+    "abstract": "A qualitative study conducted 18 interviews with six dementia caregivers, interviewing each caregiver three times. Participants described difficulties accessing respite care. No intervention was tested.",
+    "publication_types": [],
+    "checks": {
+      "matches": {
+        "sample_size": [
+          "18",
+          "(?:6|six)",
+          "interview"
+        ]
+      },
+      "not_matches": {
+        "sample_size": [
+          "18 (?:unique )?(?:participants|caregivers|people)"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic-612-empirical-model",
+    "synthetic": true,
+    "title": "Simulation compared with measured human MRI",
+    "abstract": "A computational neural-network model simulated cortical connectivity and was compared with empirically measured diffusion MRI connectivity from human participants. Participant counts were not given. Simulated networks had lower wiring costs but poorer robustness than the measured human networks.",
+    "publication_types": [],
+    "checks": {
+      "includes": {
+        "study_systems": [
+          "human",
+          "in_silico"
+        ],
+        "methods": [
+          "diffusion_mri"
+        ]
+      },
+      "equals": {
+        "sample_size": null
+      }
+    }
+  },
+  {
+    "name": "synthetic-612-model-only",
+    "synthetic": true,
+    "title": "Human-like cortical architecture without empirical data",
+    "abstract": "A computational model simulated human-like cortical networks and compared them with synthetic random networks. All observations came from simulations; no empirical human or animal data were used. Cortical-like models were more resistant to simulated targeted lesions.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "study_systems": [
+          "in_silico"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic-612-anatomical-scope",
+    "synthetic": true,
+    "title": "MRI patterns in temporal lobe epilepsy",
+    "abstract": "A retrospective study of 17 patients with temporal lobe epilepsy compared nine with isolated amygdala enlargement against eight with amygdala enlargement and additional brain abnormalities outside the amygdala. Structural MRI lesion distributions differed between groups.",
+    "publication_types": [],
+    "checks": {
+      "not_matches": {
+        "title": [
+          "additional amygdala (?:abnormalities|lesions)"
+        ]
+      },
+      "includes": {
+        "topic_ids": [
+          "epilepsy",
+          "neuroimaging"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic-614-measured-segmentation",
+    "synthetic": true,
+    "title": "Segmentation on human brain MRI",
+    "abstract": "A convolutional segmentation model was trained on 120 human brain MRI scans and evaluated on 40 held-out scans. The Dice score was 0.82. No simulated subjects or physiological processes were studied.",
+    "publication_types": [],
+    "checks": {
+      "includes": {
+        "study_systems": [
+          "human"
+        ],
+        "topic_ids": [
+          "neuroimaging"
+        ]
+      },
+      "excludes": {
+        "study_systems": [
+          "in_silico"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic-614-unknown-modality",
+    "synthetic": true,
+    "title": "Brain tumor segmentation benchmark",
+    "abstract": "A segmentation neural network was evaluated on 200 labeled brain-tumor cases. Mean Dice was 0.84. The source does not identify the imaging modality or the origin of these cases.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "insufficient_information",
+        "study_systems": []
+      }
+    }
+  },
+  {
+    "name": "synthetic-614-unrelated-mri",
+    "synthetic": true,
+    "title": "Segmentation on human knee MRI",
+    "abstract": "A segmentation network was trained on 80 human knee MRI scans and evaluated on 20 held-out knee scans. Cartilage Dice was 0.89.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "topic_status": "out_of_scope"
+      },
+      "includes": {
+        "study_systems": [
+          "human"
+        ]
+      },
+      "excludes": {
+        "study_systems": [
+          "in_silico"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic-614-simulated-process",
+    "synthetic": true,
+    "title": "Simulated seizures in a neural population model",
+    "abstract": "A dynamical model simulated epileptic seizures in a network of synthetic neurons. Simulated seizure duration decreased when inhibitory coupling was increased. No empirical recordings were used.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "study_systems": [
+          "in_silico"
+        ]
+      },
+      "includes": {
+        "topic_ids": [
+          "epilepsy"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic-615-etiology-tally",
+    "synthetic": true,
+    "title": "Etiologic distribution of an eye-movement symptom",
+    "abstract": "An observational study examined 40 patients with alternating nystagmus. Causes included vestibular neuritis in 25, stroke in 10, brainstem glioma in one, Parkinson disease in one, and undetermined causes in three. Results compared central causes as a pooled group against peripheral causes: central cases had more persistent symptoms. No diagnosis-specific outcomes, mechanisms or treatments were analyzed; no imaging measurements were reported.",
+    "publication_types": [],
+    "checks": {
+      "equals": {
+        "conditions": [],
+        "topic_ids": []
+      }
+    }
+  },
+  {
+    "name": "synthetic-615-specific-small-subgroup",
+    "synthetic": true,
+    "title": "Clinical course of a glioma subgroup with eye-movement symptoms",
+    "abstract": "A case series described eye-movement symptoms in 12 patients. In the single patient with brainstem glioma, clinicians adjusted tumor-directed treatment after documented tumor progression, and the nystagmus resolved after this change. The other 11 patients had unrelated vestibular diagnoses. No imaging modality was identified.",
+    "publication_types": [],
+    "checks": {
+      "includes": {
+        "conditions": [
+          "glioma"
+        ],
+        "topic_ids": [
+          "glioma"
+        ]
+      }
+    }
+  }
+]

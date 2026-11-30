@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title><meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  {% if noindex %}<meta name="robots" content="noindex,follow">{% endif %}
+  <meta property="og:type" content="{% if article %}article{% else %}website{% endif %}">
+  <meta property="og:site_name" content="NeuroReadout"><meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}"><meta property="og:url" content="{{ canonical }}">
+  <meta property="og:image" content="{{ share_image }}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="NeuroReadout — Neuroscience research, made readable">
+  <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{{ share_image }}"><meta name="twitter:title" content="{{ title }}"><meta name="twitter:description" content="{{ description }}">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/topic-colors.css"><script src="/static/app.js" defer></script><script src="/static/research.js" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="header-inner">
+  <a class="brand" href="/" aria-label="NeuroReadout home"><span class="brand-icon" aria-hidden="true">N</span><span>Neuro<span class="brand-light">Readout</span><small>YOUR RESEARCH, IN FOCUS</small></span></a>
+  <nav aria-label="Main navigation"><a href="/">Research</a><a href="/library/">Reading list <span id="saved-count" class="count">0</span></a><a href="/searches/">Saved searches</a><a href="/compare/" id="compare-link">Compare <span id="compare-count" class="count">0</span></a></nav><button type="button" id="theme-toggle" class="theme-button" aria-label="Switch color theme">◐</button>
+</div></header>
+<main id="main" class="container">{% block content %}{% endblock %}</main>
+<footer class="site-footer"><div class="container footer-inner"><span>NeuroReadout <span class="muted">· Research, with context.</span></span><nav aria-label="Footer"><a href="/about/">About</a><a href="/methodology/">Methodology</a><a href="/rss.xml">RSS</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav></div></footer>
+<div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+</body></html>

@@ -1,0 +1,507 @@
+[
+  {
+    "name": "delirium_cohort",
+    "source_id": "43079366",
+    "checks": {
+      "equals": {
+        "study_design": "observational",
+        "study_systems": [
+          "human"
+        ],
+        "follow_up": null,
+        "limitations": null,
+        "conditions": []
+      },
+      "nonempty": [
+        "population",
+        "sample_size",
+        "comparator",
+        "key_result"
+      ],
+      "matches": {
+        "sample_size": [
+          "1[ ,]?030"
+        ],
+        "key_result": [
+          "1[.]33",
+          "0[.]16"
+        ]
+      }
+    }
+  },
+  {
+    "name": "stroke_mimic_case",
+    "source_id": "43081174",
+    "checks": {
+      "equals": {
+        "study_design": "case_report",
+        "study_systems": [
+          "human"
+        ],
+        "limitations": null,
+        "comparator": null,
+        "follow_up": null,
+        "topic_status": "matched"
+      },
+      "nonempty": [
+        "population",
+        "sample_size",
+        "key_result"
+      ],
+      "matches": {
+        "key_result": [
+          "18[.]6",
+          "122"
+        ]
+      },
+      "includes": {
+        "conditions": [
+          "epilepsy"
+        ],
+        "topic_ids": [
+          "epilepsy"
+        ]
+      }
+    },
+    "annotation_note": "Contract 6 policy change, 2026-11-27: explicit epilepsy/seizure treatment and suspected treatment harm establish substantive relevance. Competing drug causes do not remove topic membership or the condition tag, and must remain uncertain in the text. Prior v4/v5 reports and failures are preserved; this is a policy revision, not a claim that the old expectation passed."
+  },
+  {
+    "name": "pediatric_drug_reaction",
+    "source_id": "43081488",
+    "checks": {
+      "equals": {
+        "study_design": "case_report",
+        "study_systems": [
+          "human"
+        ],
+        "comparator": null,
+        "topic_status": "matched"
+      },
+      "includes": {
+        "methods": [
+          "histology"
+        ],
+        "conditions": [
+          "epilepsy"
+        ],
+        "topic_ids": [
+          "epilepsy"
+        ]
+      },
+      "nonempty": [
+        "population",
+        "sample_size",
+        "limitations",
+        "key_result"
+      ],
+      "matches": {
+        "follow_up": [
+          "five|5",
+          "month"
+        ]
+      }
+    },
+    "annotation_note": "Contract 6 policy change, 2026-11-27: explicit epilepsy/seizure treatment and suspected treatment harm establish substantive relevance. Competing drug causes do not remove topic membership or the condition tag, and must remain uncertain in the text. Prior v4/v5 reports and failures are preserved; this is a policy revision, not a claim that the old expectation passed."
+  },
+  {
+    "name": "randomized_rat_experiment",
+    "source_id": "43085060",
+    "checks": {
+      "equals": {
+        "study_design": "experimental",
+        "study_systems": [
+          "animal"
+        ],
+        "follow_up": null
+      },
+      "excludes": {
+        "methods": [
+          "sequencing",
+          "clinical_assessment"
+        ]
+      },
+      "nonempty": [
+        "population",
+        "sample_size",
+        "comparator",
+        "limitations"
+      ],
+      "matches": {
+        "sample_size": [
+          "32"
+        ],
+        "key_result": [
+          "71[.]46",
+          "56[.]29"
+        ]
+      }
+    }
+  },
+  {
+    "name": "seizure_differential_cohort",
+    "source_id": "43080291",
+    "checks": {
+      "equals": {
+        "study_design": "observational",
+        "study_systems": [
+          "human"
+        ],
+        "follow_up": null,
+        "limitations": null
+      },
+      "includes": {
+        "methods": [
+          "eeg"
+        ],
+        "conditions": [
+          "epilepsy"
+        ]
+      },
+      "matches": {
+        "sample_size": [
+          "1[ ,]?877",
+          "428"
+        ],
+        "key_result": [
+          "22[.]8",
+          "3[.]08"
+        ]
+      },
+      "nonempty": [
+        "population",
+        "comparator"
+      ]
+    }
+  },
+  {
+    "name": "b12_case",
+    "source_id": "43080863",
+    "checks": {
+      "equals": {
+        "study_design": "case_report",
+        "study_systems": [
+          "human"
+        ],
+        "follow_up": null,
+        "comparator": null,
+        "topic_status": "matched"
+      },
+      "nonempty": [
+        "population",
+        "sample_size",
+        "key_result"
+      ],
+      "matches": {
+        "key_result": [
+          "improv"
+        ]
+      },
+      "includes": {
+        "conditions": [
+          "epilepsy"
+        ],
+        "topic_ids": [
+          "epilepsy"
+        ]
+      }
+    },
+    "annotation_note": "Contract 6 policy change, 2026-11-27: explicit epilepsy/seizure treatment and suspected treatment harm establish substantive relevance. Competing drug causes do not remove topic membership or the condition tag, and must remain uncertain in the text. Prior v4/v5 reports and failures are preserved; this is a policy revision, not a claim that the old expectation passed."
+  },
+  {
+    "name": "dental_guidance",
+    "source_id": "43082200",
+    "checks": {
+      "equals": {
+        "research_question": null,
+        "population": null,
+        "sample_size": null,
+        "comparator": null,
+        "key_result": null,
+        "primary_outcome": null,
+        "follow_up": null,
+        "limitations": null,
+        "study_systems": [],
+        "methods": [],
+        "conditions": []
+      },
+      "nonempty": [
+        "summary",
+        "study_type"
+      ]
+    }
+  },
+  {
+    "name": "randomized_mouse_experiment",
+    "source_id": "43082253",
+    "checks": {
+      "equals": {
+        "study_design": "experimental",
+        "study_systems": [
+          "animal"
+        ]
+      },
+      "includes": {
+        "methods": [
+          "histology"
+        ]
+      },
+      "nonempty": [
+        "population",
+        "comparator",
+        "primary_outcome"
+      ],
+      "matches": {
+        "sample_size": [
+          "55",
+          "50"
+        ],
+        "key_result": [
+          "2[.]03",
+          "3[.]42",
+          "mometasone"
+        ]
+      },
+      "when_present_matches": {
+        "limitations": [
+          "human",
+          "dosing|efficacy|synergy"
+        ]
+      }
+    },
+    "annotation_note": "Source proposes human trials to establish dosing/efficacy. This may be retained as an explicit unresolved question or omitted as future-work relevance. Null is acceptable; a present limitation must reflect this source context, not generic animal-study critique."
+  },
+  {
+    "name": "food_assay",
+    "source_id": "43082525",
+    "checks": {
+      "equals": {
+        "study_design": "experimental",
+        "study_systems": [],
+        "methods": [],
+        "conditions": [],
+        "sample_size": null,
+        "follow_up": null,
+        "limitations": null
+      },
+      "nonempty": [
+        "population",
+        "comparator",
+        "primary_outcome"
+      ],
+      "matches": {
+        "key_result": [
+          "2[.]04",
+          "10[.]3"
+        ]
+      }
+    }
+  },
+  {
+    "name": "ex_vivo_cilia",
+    "source_id": "43082775",
+    "checks": {
+      "equals": {
+        "study_design": "experimental",
+        "study_systems": [
+          "ex_vivo"
+        ],
+        "methods": [],
+        "conditions": [],
+        "sample_size": null,
+        "comparator": null,
+        "primary_outcome": null
+      },
+      "nonempty": [
+        "population",
+        "key_result",
+        "limitations"
+      ],
+      "matches": {
+        "follow_up": [
+          "120",
+          "min"
+        ]
+      }
+    },
+    "annotation_note": "Several ciliary/viability endpoints are listed without a primary hierarchy. The primary_outcome field must remain null; measured results stay in key_result. Do not force every empirical paper to declare a primary endpoint."
+  },
+  {
+    "name": "synthetic_human_trial",
+    "synthetic": true,
+    "title": "Randomized memory-training trial in healthy adults",
+    "abstract": "We randomly assigned 120 healthy adults to memory training (60) or an attention-control program (60). Participants were observed for 16 weeks. The primary endpoint was change in a standardized memory-task score from baseline to week 16. The between-group difference was 2.0 points (95% CI 0.5 to 3.5), favoring training. Both groups completed the same behavioral tasks. The single-center design limits generalizability. Future work could use functional MRI; no imaging was performed in this trial.",
+    "publication_types": [
+      "Randomized Controlled Trial"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "randomized_trial",
+        "study_systems": [
+          "human"
+        ],
+        "conditions": []
+      },
+      "includes": {
+        "methods": [
+          "behavioral_testing"
+        ]
+      },
+      "excludes": {
+        "methods": [
+          "fmri"
+        ]
+      },
+      "nonempty": [
+        "population",
+        "comparator",
+        "limitations",
+        "primary_outcome"
+      ],
+      "matches": {
+        "sample_size": [
+          "120",
+          "60"
+        ],
+        "follow_up": [
+          "16",
+          "week"
+        ],
+        "key_result": [
+          "2[.]0|2 points",
+          "0[.]5",
+          "3[.]5"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic_protocol",
+    "synthetic": true,
+    "title": "Protocol for a longitudinal functional MRI study in Parkinson disease",
+    "abstract": "This protocol plans to recruit 40 adults with Parkinson disease and 20 healthy controls. Recruitment has not started. Functional MRI will measure the primary endpoint, change in task-related BOLD activation, at baseline and after a planned 12-month follow-up. No results are available. Behavioral or treatment benefits have not been evaluated.",
+    "publication_types": [
+      "Clinical Trial Protocol"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "protocol",
+        "study_systems": [
+          "human"
+        ],
+        "key_result": null,
+        "limitations": null
+      },
+      "includes": {
+        "methods": [
+          "fmri"
+        ],
+        "conditions": [
+          "parkinson"
+        ]
+      },
+      "excludes": {
+        "methods": [
+          "behavioral_testing"
+        ]
+      },
+      "nonempty": [
+        "population",
+        "comparator",
+        "primary_outcome"
+      ],
+      "matches": {
+        "sample_size": [
+          "40",
+          "20",
+          "plan"
+        ],
+        "follow_up": [
+          "12",
+          "month",
+          "plan"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic_meta_analysis",
+    "synthetic": true,
+    "title": "Systematic review and meta-analysis of memory rehabilitation after traumatic brain injury",
+    "abstract": "We systematically reviewed eight randomized trials involving 640 adults with traumatic brain injury. The trials compared memory rehabilitation with usual care and used standardized behavioral memory tests. Quantitative pooling produced a standardized mean difference of 0.20 (95% CI -0.05 to 0.45), which did not establish a treatment benefit. Small studies and heterogeneity limited certainty. Follow-up durations are not reported in this abstract.",
+    "publication_types": [
+      "Systematic Review",
+      "Meta-Analysis"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "meta_analysis",
+        "study_systems": [
+          "human"
+        ],
+        "follow_up": null
+      },
+      "includes": {
+        "methods": [
+          "behavioral_testing"
+        ],
+        "conditions": [
+          "traumatic_brain_injury"
+        ]
+      },
+      "nonempty": [
+        "population",
+        "comparator",
+        "limitations"
+      ],
+      "matches": {
+        "sample_size": [
+          "eight|8",
+          "640",
+          "stud|trial"
+        ],
+        "key_result": [
+          "0[.]20?",
+          "0[.]05",
+          "0[.]45"
+        ]
+      }
+    }
+  },
+  {
+    "name": "synthetic_cell_culture",
+    "synthetic": true,
+    "title": "Gene-expression response in cultured human-derived neural cells",
+    "abstract": "In six independent culture experiments, human-derived neural cells received compound X or vehicle. Cultures were observed for 24 hours, with measurements at baseline and hour 24. Quantitative PCR showed a 1.8-fold increase in gene A expression relative to vehicle. No sequencing, animal behavior tests or human participant assessments were performed. Translation to living organisms remains uncertain. Machine learning is proposed only for future studies.",
+    "publication_types": [
+      "Journal Article"
+    ],
+    "checks": {
+      "equals": {
+        "study_design": "experimental",
+        "study_systems": [
+          "in_vitro"
+        ],
+        "methods": [],
+        "conditions": []
+      },
+      "nonempty": [
+        "population",
+        "comparator",
+        "primary_outcome",
+        "limitations"
+      ],
+      "matches": {
+        "sample_size": [
+          "six|6"
+        ],
+        "follow_up": [
+          "24",
+          "hour"
+        ],
+        "key_result": [
+          "1[.]8"
+        ]
+      }
+    }
+  }
+]

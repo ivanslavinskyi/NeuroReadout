@@ -1,0 +1,15 @@
+[Unit]
+Description=NeuroReadout bounded discovery and publishing tick
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=neuroreadout
+Group=neuroreadout
+WorkingDirectory=/srv/neuroreadout
+ExecStart=/srv/neuroreadout/.venv/bin/python automation.py
+TimeoutStartSec=45min
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true

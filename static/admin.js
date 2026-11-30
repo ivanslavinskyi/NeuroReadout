@@ -1,0 +1,363 @@
+/* Admin UI: safe DOM construction, cookie sessions, explicit errors and optional edits. */
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  let csrf = '', offset = 0, total = 0, topics = [], current = null, topicId = null;
+  let articleBaseline = '', topicBaseline = '', editorBusy = false, listVersion = 0, workerRunning = false, statusLoading = false;
+  let automationDirty = false;
+  const fingerprint = form => JSON.stringify(Array.from(new FormData(form).entries()));
+  const articleDirty = () => current && fingerprint($('#article-form')) !== articleBaseline;
+  const topicDirty = () => fingerprint($('#topic-form')) !== topicBaseline;
+  function error(message, target = '#admin-error') {
+    let node = $(target);
+    if (node.closest('dialog') && !node.closest('dialog').open) node = $('#admin-error');
+    node.textContent = message || ''; node.hidden = !message;
+    if (message) {
+      const feedback = node.closest('dialog')?.querySelector('.dialog-feedback');
+      if (feedback) feedback.hidden = true;
+      node.tabIndex = -1; node.scrollIntoView({ block: 'center' }); node.focus({ preventScroll: true });
+    }
+  }
+  function syncActions() {
+    if (!current) return;
+    document.querySelectorAll('#article-dialog button').forEach(button => { button.disabled = editorBusy; });
+    if (!editorBusy) {
+      $('[data-action="rollback"]').disabled = !current.previous_content;
+      $('[data-action="automatic"]').disabled = !current.manual_edit;
+      $('[data-action="automatic_metadata"]').disabled = !current.manual_metadata;
+    }
+    $('#article-form').inert = editorBusy;
+  }
+  function element(tag, text, className) { const node = document.createElement(tag); if (text) node.textContent = text; if (className) node.className = className; return node; }
+  async function api(path, method = 'GET', body) {
+    const response = await fetch('/api/admin/' + path, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'X-Requested-With': 'NeuroReadout' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    let data;
+    try { data = await response.json(); } catch { throw new Error('The server returned an unreadable response. Please try again.'); }
+    if (!response.ok) {
+      if (response.status === 401 && path !== 'login') signedOut();
+      const detail = Array.isArray(data.detail) ? data.detail.map(e => `${e.loc.slice(1).join('.')}: ${e.msg}`).join('; ') : data.detail;
+      throw new Error(detail || 'Request failed. Please try again.');
+    }
+    return data;
+  }
+  async function guarded(button, task, target = '#admin-error') {
+    if (button) button.disabled = true; error('', target);
+    const editing = target === '#article-error';
+    if (editing) { editorBusy = true; syncActions(); }
+    try { await task(); } catch (e) { error(e.message, target); }
+    finally {
+      if (button && button.id !== 'start-update') button.disabled = false;
+      if (editing) { editorBusy = false; syncActions(); }
+      $('#run-ai').disabled = workerRunning; $('#run-all').disabled = workerRunning;
+    }
+  }
+  function signedOut() { csrf = ''; listVersion++; updateVersion++; $('#login-form').hidden = false; $('#admin-app').hidden = true; $('#logout').hidden = true; document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
+  async function signedIn(data) {
+    csrf = data.csrf_token; $('#login-form').hidden = true; $('#admin-app').hidden = false; $('#logout').hidden = false;
+    topics = await api('categories'); await loadArticles();
+  }
+  $('#login-form').addEventListener('submit', event => { event.preventDefault(); guarded(event.submitter, async () => {
+    const form = new FormData(event.target); const data = await api('login', 'POST', Object.fromEntries(form)); event.target.reset(); await signedIn(data);
+  }); });
+  $('#logout').addEventListener('click', event => guarded(event.target, async () => { await api('logout', 'POST', {}); signedOut(); }));
+  document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => guarded(button, async () => {
+    for (const name of ['articles', 'topics', 'status']) { $('#tab-' + name).hidden = name !== button.dataset.tab; $(`[data-tab="${name}"]`).setAttribute('aria-pressed', String(name === button.dataset.tab)); }
+    if (button.dataset.tab === 'topics') await loadTopics();
+    if (button.dataset.tab === 'status') await loadStatus();
+  })));
+  async function loadArticles() {
+    const version = ++listVersion;
+    const params = new URLSearchParams(new FormData($('#admin-search'))); params.set('offset', offset);
+    $('#admin-prev').disabled = true; $('#admin-next').disabled = true;
+    const data = await api('articles?' + params); if (version !== listVersion) return; total = data.total;
+    if (offset >= total && offset > 0) { offset = Math.max(0, Math.floor((total - 1) / 20) * 20); return loadArticles(); }
+    $('#admin-results').textContent = `${total} articles · Showing ${total ? offset + 1 : 0}–${Math.min(offset + 20, total)}`;
+    $('#admin-prev').disabled = offset === 0; $('#admin-next').disabled = offset + 20 >= total;
+    const root = $('#admin-articles'); root.replaceChildren();
+    if (!data.results.length) root.append(element('p', 'No articles match these filters.', 'muted'));
+    for (const article of data.results) {
+      const row = element('div', null, 'admin-row'), info = element('div');
+      info.append(element('h3', article.title), element('p', `${article.source} · ${article.ai_status} · ${article.topic_status || 'Not assessed'}${article.topic_override ? ' · Manual topics' : ''}${article.is_hidden ? ' · Hidden' : ''}${article.manual_edit ? ' · Manual content' : ''}${article.last_error ? ' · ' + article.last_error : ''}`));
+      const button = element('button', 'Edit', 'secondary'); button.addEventListener('click', () => guarded(button, () => openArticle(article.id)));
+      row.append(info, button); root.append(row);
+    }
+  }
+  $('#admin-search').addEventListener('submit', event => { event.preventDefault(); offset = 0; guarded(event.submitter, loadArticles); });
+  $('#admin-prev').addEventListener('click', () => { offset = Math.max(0, offset - 20); guarded(null, loadArticles); });
+  $('#admin-next').addEventListener('click', () => { offset += 20; guarded(null, loadArticles); });
+  function fillArticle(article) {
+    current = article; const form = $('#article-form');
+    for (const key of ['title', 'summary', 'seo_title', 'seo_description', 'study_type', 'limitations', 'research_question', 'population', 'sample_size', 'comparator', 'key_result', 'primary_outcome', 'follow_up']) form.elements[key].value = article.content[key] || '';
+    form.elements.study_design.value = article.content.study_design || '';
+    for (const key of ['study_systems','methods','conditions']) form.querySelectorAll(`[name=${key}]`).forEach(input => { input.checked = (article.content[key] || []).includes(input.value); });
+    form.elements.keywords.value = article.content.keywords.join('\n');
+    for (const key of ['original_title', 'authors', 'journal', 'doi', 'publication_date', 'date_precision', 'abstract']) form.elements[key].value = article[key] || '';
+    $('#article-source-basis').textContent = 'Input: ' + article.source_text_label + (article.source_text_notice ? '. ' + article.source_text_notice : '');
+    $('#article-dates').textContent = 'Card: ' + article.date_label + '. ' + article.date_details.map(d => `${d.label}: ${d.value}${d.note ? ' (' + d.note + ')' : ''}`).join(' · ');
+    const select = $('#primary-topic'); select.replaceChildren(); const none = element('option', 'No primary topic'); none.value = ''; select.append(none);
+    const group = $('#article-topics'); group.replaceChildren(element('legend', 'Matching topics'));
+    for (const topic of topics) {
+      const option = element('option', topic.display_name); option.value = topic.name; select.append(option);
+      const label = element('label', null, 'check-label'), input = element('input'); input.type='checkbox'; input.name='topic_ids'; input.value=topic.name; input.checked=(article.topic_ids || []).includes(topic.name);
+      label.append(input, document.createTextNode(topic.display_name)); group.append(label);
+    }
+    select.value = article.primary_topic || '';
+    form.elements.topic_mode.value = article.topic_override ? 'manual' : 'automatic';
+    form.elements.topic_status.value = article.topic_status || '';
+    form.elements.topic_reason.value = article.topic_reason || '';
+    $('#topic-assessment-info').textContent = `Rules: ${article.topic_policy_version || 'Not assessed'}${article.topic_pending && !article.topic_override ? ' · Awaiting assessment before publication' : ''}`;
+    $('#article-discovery').textContent = article.discovery_queries.map(q => `${q.source}: ${q.query}`).join('\n') || 'Discovery queries were not recorded for this older material.';
+    $('#article-state').textContent = `${article.ai_status} · ${article.manual_edit ? 'Manual content protected' : 'Automatic content'} · ${article.manual_metadata ? 'Manual metadata protected' : 'Source metadata'}${article.last_error ? ' · ' + article.last_error : ''}`;
+    $('#article-preview').href = article.path;
+    $('#article-source').hidden = !article.url; $('#article-source').href = article.url || '#';
+    $('#article-state').textContent += ' · ' + article.attempts + '/3 content attempts · ' + (article.ai_model || 'Legacy summary');
+    if (article.needs_source_refresh) $('#article-state').textContent += ' · Source will refresh before regeneration';
+    $('#article-state').textContent += ' · Content v' + article.content_version;
+    if (article.prompt_version) $('#article-state').textContent += ' · Prompt ' + article.prompt_version;
+    articleBaseline = fingerprint(form);
+    syncActions();
+    $('[data-action="hide"]').hidden = article.is_hidden;
+    $('[data-action="restore"]').hidden = !article.is_hidden;
+    $('[data-action="retry"]').hidden = article.manual_edit;
+  }
+  async function openArticle(id) { error('', '#article-error'); fillArticle(await api('articles/' + id)); $('#article-dialog').showModal(); }
+  $('#article-form').addEventListener('submit', event => { event.preventDefault(); guarded(event.submitter, async () => {
+    const values = Object.fromEntries(new FormData(event.target));
+    const baseline = Object.fromEntries(JSON.parse(articleBaseline));
+    const content = Object.fromEntries(['title', 'summary', 'seo_title', 'seo_description'].map(key => [key, values[key].trim()]));
+    content.keywords = values.keywords.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    for (const key of ['research_question', 'population', 'sample_size', 'comparator', 'key_result', 'primary_outcome', 'follow_up']) content[key] = values[key].trim() || null;
+    content.study_type = values.study_type.trim() || null; content.limitations = values.limitations.trim() || null;
+    content.study_design = values.study_design || null;
+    for (const key of ['study_systems','methods','conditions']) content[key] = new FormData(event.target).getAll(key);
+    for (const key of ['topic_status','primary_topic','topic_reason']) content[key] = current.content[key] || null;
+    content.topic_ids = current.content.topic_ids || [];
+    const equal = (a,b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a) === JSON.stringify(Array.isArray(b) ? [...b].sort() : b);
+    const payload = { revision: current.revision };
+    if (Object.keys(content).some(key => !equal(content[key], current.content[key]))) payload.content = content;
+    for (const key of ['original_title', 'authors', 'journal', 'doi', 'publication_date', 'date_precision', 'abstract']) {
+      const value = values[key].trim(); if (values[key] !== baseline[key]) payload[key] = value || (['publication_date', 'date_precision'].includes(key) ? null : '');
+    }
+    if ('publication_date' in payload && payload.publication_date) payload.date_precision = values.date_precision || 'day';
+    const topicValue = {topic_status:values.topic_status || null, primary_topic:values.primary_topic || null, topic_ids:new FormData(event.target).getAll('topic_ids'), topic_reason:values.topic_reason.trim()};
+    const topicChanged = ['topic_status','primary_topic','topic_ids','topic_reason'].some(key => !equal(topicValue[key], current[key] || (key==='topic_ids'?[]:key==='topic_reason'?'':null)));
+    if (values.topic_mode==='manual') {
+      if (topicChanged || !current.topic_override) payload.topic_override = topicValue;
+    } else if (current.topic_override) payload.topic_override = null;
+    if (Object.keys(payload).length === 1) { window.neuroNotice('No changes to save.'); return; }
+    fillArticle(await api('articles/' + current.id, 'PUT', payload)); await loadArticles(); window.neuroNotice('Changes saved.');
+  }, '#article-error'); });
+  for (const key of ['topic_status','primary_topic','topic_reason']) $('#article-form').elements[key].addEventListener('change', () => { $('#article-form').elements.topic_mode.value='manual'; });
+  $('#article-topics').addEventListener('change', () => { $('#article-form').elements.topic_mode.value='manual'; });
+  document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => guarded(button, async () => {
+    if (articleDirty()) throw new Error('Save your changes or reload the saved version before using this action.');
+    const updated = await api(`articles/${current.id}/action`, 'POST', { action: button.dataset.action, revision: current.revision });
+    fillArticle(updated); await loadArticles();
+    window.neuroNotice(['regenerate', 'retry', 'automatic'].includes(button.dataset.action) ? 'Queued for the next ordinary pipeline run. Current content is preserved until success.' : 'Article updated.');
+  }, '#article-error')));
+  function closeEditor(id) {
+    if (editorBusy) return;
+    const dirty = id === 'article-dialog' ? articleDirty() : topicDirty();
+    if (dirty && !window.confirm('Discard your unsaved changes?')) return;
+    $('#' + id).close();
+  }
+  document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => closeEditor(button.dataset.close)));
+  document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('cancel', event => { event.preventDefault(); closeEditor(dialog.id); }));
+  window.addEventListener('beforeunload', event => {
+    if (($('#article-dialog').open && articleDirty()) || ($('#topic-dialog').open && topicDirty())) { event.preventDefault(); event.returnValue = ''; }
+  });
+  $('#article-reload').addEventListener('click', event => {
+    if (articleDirty() && !window.confirm('Discard edits and reload the saved version?')) return;
+    guarded(event.target, async () => { fillArticle(await api('articles/' + current.id)); window.neuroNotice('Saved version loaded.'); }, '#article-error');
+  });
+  async function loadTopics() {
+    topics = await api('categories'); const root = $('#admin-topics'); root.replaceChildren();
+    for (const topic of topics) {
+      const row = element('div', null, 'admin-row'), info = element('div');
+      info.append(element('h3', topic.display_name), element('p', `${topic.count} papers · Collection ${topic.is_active ? 'active' : 'paused'}`));
+      const button = element('button', 'Edit', 'secondary'); button.addEventListener('click', () => openTopic(topic)); row.append(info, button); root.append(row);
+    }
+  }
+  function openTopic(topic = null) {
+    topicId = topic?.id || null; const form = $('#topic-form'); form.reset(); error('', '#topic-error');
+    for (const key of ['name', 'display_name', 'search_queries', 'color', 'scope_definition', 'pubmed_queries', 'arxiv_queries']) form.elements[key].value = topic?.[key] || (key === 'color' ? '#3b82f6' : '');
+    $('#effective-queries').textContent = topic ? 'Effective queries — PubMed: ' + topic.effective_pubmed_queries.join(' | ') + ' · arXiv: ' + topic.effective_arxiv_queries.join(' | ') : '';
+    form.elements.is_active.checked = topic ? topic.is_active : true; form.elements.name.readOnly = !!topic;
+    topicBaseline = fingerprint(form);
+    $('#topic-dialog').showModal();
+  }
+  $('#new-topic').addEventListener('click', () => openTopic());
+  $('#topic-form').addEventListener('submit', event => { event.preventDefault(); guarded(event.submitter, async () => {
+    const payload = Object.fromEntries(new FormData(event.target)); payload.is_active = event.target.elements.is_active.checked;
+    await api(topicId ? 'categories/' + topicId : 'categories', topicId ? 'PUT' : 'POST', payload);
+    $('#topic-dialog').close(); await loadTopics(); window.neuroNotice('Topic saved.');
+  }, '#topic-error'); });
+  async function loadStatus() {
+    // Polls must not invalidate a response that takes longer than the interval.
+    if (statusLoading) return;
+    statusLoading = true;
+    try {
+    await loadUpdates();
+    const stats = await api('stats'), metrics = $('#status-metrics'); metrics.replaceChildren();
+    for (const [label, count] of [['Total articles', stats.total], ['Pending', stats.statuses.pending || 0], ['Ready', stats.statuses.ready || 0], ['Failed', stats.statuses.failed || 0]]) {
+      const node = element('div', label, 'panel metric'); node.append(element('strong', String(count))); metrics.append(node);
+    }
+    $('#pipeline-settings').textContent = `${stats.model} · Up to ${stats.batch_limit} generations per run · ${stats.hidden} hidden papers`;
+    $('#pipeline-settings').textContent += ' · ' + stats.aliases + ' preserved aliases · ' + stats.exhausted + ' exhausted content attempts';
+    $('#topic-counts').textContent = `Topics: ${stats.topics.matched || 0} in scope · ${stats.topics.out_of_scope || 0} out of scope · ${stats.topics.insufficient_information || 0} insufficient information · ${stats.topics.unassessed || 0} not assessed · Rules ${stats.topic_policy_version}`;
+    const automatic = stats.automation, automaticRoot = $('#automation-status'), automaticForm = $('#automation-form');
+    const openSources = new Set(Array.from(automaticRoot.querySelectorAll('details[open]')).map(node => node.dataset.source));
+    const focusedSource = document.activeElement?.closest('#automation-status details')?.dataset.source;
+    automaticRoot.replaceChildren();
+    if (automatic) {
+      const budget = automatic.budget;
+      automaticRoot.append(element('p', `${automatic.public} public papers · ${automatic.new_queue} new papers queued · ${automatic.update_queue} existing papers queued · ${automatic.linked} linked versions waiting or covered`));
+      if (automatic.ambiguous_doi_groups) automaticRoot.append(element('p', `${automatic.ambiguous_doi_groups} ambiguous DOI groups retained as separate records.`, 'small'));
+      automaticRoot.append(element('p', `UTC ${budget.day}: ${budget.used}/${budget.limit} total requests reserved; ${budget.updates_used}/${budget.updates_limit} existing-paper requests. Resets at 00:00 UTC.`));
+      automaticRoot.append(element('p', automatic.options.enabled ? 'Routine AI processing enabled.' : 'Routine AI processing paused. Collection continues.'));
+      const laneNames = {new:'Daily arrivals', bootstrap:'Initial catch-up', updates:'Source updates'};
+      for (const source of automatic.sources) {
+        const key = source.source + '-' + source.mode, details = element('details'); details.dataset.source = key; details.open = openSources.has(key);
+        details.append(element('summary', `${source.source} · ${laneNames[source.mode]} · ${source.complete ? 'complete' : `${source.backlog} unfinished / ${source.missing} unstarted queries`}`));
+        details.append(element('p', `Coverage before ${source.through ? source.through.slice(0,10) + ' UTC (exclusive)' : 'not started'}. ` + (source.source === 'PubMed' ? `Remaining records in saved PMID lists: ${source.pinned_remaining || 0}. Queries without a saved list are not included in this count.` : 'arXiv uses bounded date windows; remaining records are not pinned.'), 'small'));
+        for (const window of (source.windows || [])) {
+          const progress = window.total === null ? (window.since ? `Window in progress · source offset ${window.imported ?? 0} · remaining unknown` : window.completed_at ? `Last window: ${window.last_total ?? 'unknown'} source matches, ${window.last_new ?? 'unknown'} ${source.source === 'PubMed' ? 'new to database' : 'new on final page'}` : 'Not started') : `${window.imported}/${window.total} imported · ${window.remaining} remaining · ${window.new} new to database`;
+          details.append(element('p', `${window.topic}: ${window.query}\n${window.since ? `${window.since}–${window.until} UTC · ` : ''}${progress}`, 'small'));
+        }
+        automaticRoot.append(details);
+        if (focusedSource === key) details.querySelector('summary').focus({preventScroll:true});
+      }
+      for (const warning of automatic.warnings) automaticRoot.append(element('p', warning, 'status-note'));
+      if (!automationDirty) for (const [key, value] of Object.entries(automatic.options)) {
+        const input = automaticForm.elements.namedItem(key);
+        if (input.type === 'checkbox') input.checked = value; else input.value = value;
+      }
+    }
+    workerRunning = stats.worker_running;
+    $('#run-ai').disabled = workerRunning; $('#run-all').disabled = workerRunning;
+    $('#run-message').textContent = workerRunning ? 'Processing is running. Status updates automatically.' : (stats.runs.length ? 'Last run: ' + (stats.runs[0].status === 'running' ? 'interrupted' : stats.runs[0].status) : 'No runs yet.');
+    const root = $('#run-list'); root.replaceChildren();
+    if (!stats.runs.length) root.append(element('p', 'No ordinary runs yet. Use the buttons above or the scheduled pipeline.', 'muted'));
+    for (const run of stats.runs) {
+      const node = element('div', null, 'admin-row'), info = element('div');
+      const status = run.status === 'running' && !workerRunning ? 'interrupted' : run.status;
+      info.append(element('h3', `${status} · ${new Date(run.started_at + 'Z').toLocaleString()}`));
+      const ai = run.detail.ai;
+      if (ai) info.append(element('p', `${ai.generated} generated · ${ai.failed} failed · ${ai.input_tokens} input / ${ai.output_tokens} output tokens`));
+      for (const source of ['PubMed', 'arXiv', 'PubMed bootstrap', 'arXiv bootstrap', 'PubMed updates', 'arXiv updates']) if (run.detail[source]) info.append(element('p', `${source} (${run.detail[source].mode || 'legacy'}): ${run.detail[source].new} new to database, ${run.detail[source].known ?? Math.max(0,run.detail[source].processed-run.detail[source].new)} already known · ${run.detail[source].processed} source matches processed · ${run.detail[source].backlog_queries || 0} unfinished queries`));
+      for (const source of ['PubMed', 'arXiv', 'PubMed bootstrap', 'arXiv bootstrap', 'PubMed updates', 'arXiv updates']) for (const issue of (run.detail[source]?.errors || [])) info.append(element('p', source + ' / ' + issue.topic + ' / ' + issue.query + ': ' + issue.error));
+      if (ai?.daily_limit_reached) info.append(element('p', 'Processing paused by configured limits; queued content is preserved.'));
+      if (ai?.error) info.append(element('p', 'Provider: ' + ai.error));
+      if (run.detail.errors?.length) info.append(element('p', run.detail.errors.join('; '), 'run-detail'));
+      node.append(info); root.append(node);
+    }
+    } finally { statusLoading = false; }
+  }
+  $('#refresh-status').addEventListener('click', event => guarded(event.target, loadStatus));
+  $('#automation-form').addEventListener('input', () => { automationDirty = true; });
+  $('#automation-form').addEventListener('submit', event => {
+    event.preventDefault();
+    guarded(event.submitter, async () => {
+      const form = event.target, values = {enabled: form.elements.namedItem('enabled').checked};
+      for (const name of ['daily_limit', 'update_daily_limit', 'batch_limit', 'concurrency']) values[name] = Number(form.elements.namedItem(name).value);
+      await api('automation', 'PUT', values); automationDirty = false;
+      $('#automation-message').textContent = 'Saved. Budget and pause changes apply before the next request; in-flight requests finish. Batch size and concurrency apply on the next tick.';
+      await loadStatus();
+    });
+  });
+  setInterval(() => {
+    if (csrf && !$('#tab-status').hidden && !$('#admin-app').hidden && !document.hidden) guarded(null, loadStatus);
+  }, 5000);
+  for (const id of ['run-ai', 'run-all']) $( '#' + id).addEventListener('click', event => guarded(event.target, async () => {
+    await api('run', 'POST', { fetch: id === 'run-all' }); $('#run-message').textContent = 'Run requested. Refresh status to follow progress.'; await loadStatus();
+  }));
+
+  let updateKey = crypto.randomUUID(), updateLoading = false, updateVersion = 0, updateActionPending = false, jobsSnapshot = '';
+  async function loadUpdates() {
+    const version = ++updateVersion;
+    const select = $('#update-category');
+    const options = [['', 'All topics'], ...topics.map(topic => [String(topic.id), topic.display_name])];
+    if (JSON.stringify(options) !== JSON.stringify(Array.from(select.options, option => [option.value, option.textContent]))) {
+      const selected = select.value;
+      select.replaceChildren(...options.map(([value, label]) => { const option = element('option', label); option.value = value; return option; }));
+      select.value = options.some(([value]) => value === selected) ? selected : '';
+    }
+    const params = new URLSearchParams();
+    if (select.value) params.set('category_id',select.value);
+    if ($('#update-form [name=source]').value) params.set('source',$('#update-form [name=source]').value);
+    if ($('#update-form [name=before_id]').value) params.set('before_id',$('#update-form [name=before_id]').value);
+    const data = await api('updates?' + params);
+    if (version !== updateVersion || !csrf) return;
+    const c=data.corpus;
+    $('#update-corpus').textContent = `Contract v${c.target_version} · ${c.updated} current · ${c.remaining} not current · ${c.protected} protected · ${c.hidden} hidden · ${c.linked || 0} linked versions · ${c.unavailable} without usable input`;
+    $('#update-worker').textContent = data.worker_online ? 'Update worker is online.' : 'Update worker is offline. Queued jobs will wait until it starts.';
+    $('#update-eligible').textContent = `${data.eligible} papers eligible for these filters.`;
+    const active = data.jobs.some(j => ['queued','running','waiting','paused'].includes(j.status));
+    $('#start-update').disabled = active || !data.eligible || updateLoading;
+    $('#update-form').hidden = active;
+    $('#update-form [name=count]').max = Math.max(1,data.eligible);
+    const snapshot = JSON.stringify(data.jobs);
+    if (updateActionPending || snapshot === jobsSnapshot) return;
+    jobsSnapshot = snapshot;
+    const root=$('#update-jobs');
+    const expanded = new Set(Array.from(root.querySelectorAll('details[open]'), node => node.closest('[data-job]').dataset.job));
+    const focused = document.activeElement;
+    const focusedJob = root.contains(focused) ? focused.closest('[data-job]')?.dataset.job : null;
+    const focusedAction = focusedJob ? focused.dataset.updateAction : null;
+    root.replaceChildren();
+    for (const job of data.jobs) {
+      const box=element('article',null,'update-job'); box.dataset.job = String(job.id);
+      const heading=element('h3',`Update #${job.id} · ${job.status}`); heading.tabIndex = -1; box.append(heading);
+      const topicName = job.filters.category_id ? (topics.find(t => t.id === job.filters.category_id)?.display_name || `Topic #${job.filters.category_id}`) : 'All topics';
+      box.append(element('p',`${topicName} · ${job.filters.source || 'All sources'} · Contract v${job.target_version} · ${job.model}`,'small muted'));
+      if (job.filters.continues_job_id) box.append(element('p',`Continues update #${job.filters.continues_job_id}. Previously completed papers are preserved.`,'small muted'));
+      if (job.filters.before_id) box.append(element('p',`Only article IDs below ${job.filters.before_id}`,'small muted'));
+      const progress=element('progress'); progress.max=job.total; progress.value=job.processed; progress.setAttribute('aria-label','Papers processed');
+      const count=job.counts;
+      box.append(progress,element('p',`${job.processed} / ${job.total} processed · ${count.succeeded||0} updated · ${count.failed||0} failed · ${count.skipped||0} skipped · ${count.cancelled||0} cancelled`));
+      if (job.active_article_ids?.length > 1) box.append(element('p',`${job.active_article_ids.length} papers in progress: ${job.active_article_ids.join(', ')}${['paused','cancelled','waiting'].includes(job.status)?' — draining active work':''}`));
+      else if (job.current_article_id) box.append(element('p',`Paper ${job.current_article_id}: ${job.stage}${['paused','cancelled'].includes(job.status)?' — finishing the current request':''}`));
+      if (job.last_error) box.append(element('p',job.last_error,'error'));
+      if (job.next_attempt_at && job.status==='waiting') box.append(element('p','Next attempt: '+new Date(job.next_attempt_at+'Z').toLocaleString()));
+      box.append(element('p',`${job.input_tokens} input / ${job.output_tokens} output tokens recorded. Failed requests may incur additional usage.`,'small muted'));
+      if (job.sitemap_error) box.append(element('p','Sitemap refresh: '+job.sitemap_error));
+      const actions=element('div',null,'detail-actions');
+      const available = ['queued','running','waiting'].includes(job.status)?['pause','cancel']:job.status==='paused'?['resume','cancel']:[];
+      if (job.status==='waiting') available.unshift('resume');
+      for (const action of available) {
+        const button=element('button',action==='cancel'?'Cancel remaining':action[0].toUpperCase()+action.slice(1),'secondary');button.type='button';button.dataset.updateAction=action;
+        button.addEventListener('click',() => {
+          if (updateActionPending) return;
+          updateActionPending = true;
+          guarded(button,async()=>{
+            try { await api('updates/'+job.id,'POST',{action}); }
+            finally { updateActionPending = false; await loadUpdates(); }
+          },'#update-error');
+        });
+        actions.append(button);
+      }
+      box.append(actions);
+      if (job.errors.length) { const details=element('details');details.open=expanded.has(String(job.id));details.append(element('summary','Item diagnostics (up to 10)'));for (const e of job.errors) details.append(element('p',`Paper ${e.article_id}: ${e.status} · ${e.error}`));box.append(details); }
+      root.append(box);
+    }
+    if (focusedJob) {
+      const box = root.querySelector(`[data-job="${focusedJob}"]`);
+      const target = focusedAction ? box?.querySelector(`[data-update-action="${focusedAction}"]`) : box?.querySelector('details summary');
+      (target || box?.querySelector('h3'))?.focus({preventScroll:true});
+    }
+  }
+  $('#update-form [name=category_id]').addEventListener('change',()=>guarded(null,loadUpdates,'#update-error'));
+  $('#update-form [name=source]').addEventListener('change',()=>guarded(null,loadUpdates,'#update-error'));
+  $('#update-form [name=before_id]').addEventListener('change',()=>guarded(null,loadUpdates,'#update-error'));
+  $('#update-form').addEventListener('submit',event=>{
+    event.preventDefault(); if(updateLoading)return; updateLoading=true;
+    guarded(event.submitter,async()=>{
+      try {
+        const data=Object.fromEntries(new FormData(event.target));
+        await api('updates','POST',{count:Number(data.count),category_id:data.category_id?Number(data.category_id):null,source:data.source,before_id:data.before_id?Number(data.before_id):null,request_key:updateKey});
+        updateKey=crypto.randomUUID();window.neuroNotice('Update queued. Progress is saved even if you close this page.');
+      } finally {updateLoading=false;await loadUpdates();}
+    },'#update-error');
+  });
+  api('session').then(signedIn).catch(e => { signedOut(); if (!e.message.includes('sign in')) error(e.message); });
+})();

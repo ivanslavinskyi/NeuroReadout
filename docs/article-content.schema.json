@@ -1,0 +1,299 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "description": "Specific, neutral research headline grounded in the abstract. Preserve study scope/species, anatomical extent and uncertainty; do not strengthen claims. An anatomical qualifier for one finding must not narrow other unspecified findings. When outcomes disagree, scope the headline to the endpoint that improved or explicitly convey mixed results.",
+      "title": "Title",
+      "type": "string"
+    },
+    "summary": {
+      "description": "2–4 concise sentences: question, design/population, main observed results and a relevant source-grounded caveat. Preserve key numbers and negative/inconclusive results. Identify protocols, reviews and nonhuman studies accurately.",
+      "title": "Summary",
+      "type": "string"
+    },
+    "seo_title": {
+      "description": "Natural descriptive search title for this paper, consistent with the headline and evidence; no clickbait. Prefer roughly 50-75 characters when feasible without losing essential scientific scope; this is not a hard limit.",
+      "title": "Seo Title",
+      "type": "string"
+    },
+    "seo_description": {
+      "description": "One short neutral sentence describing this paper: its research question or subject, design, population and source-supported comparison. Describe what was investigated, not what was found. Do not state observed results, effect directions, benefits, harms, preferences or performance estimates in this search preview; detailed findings belong in summary and key_result. Preserve counting units, subgroup scope and uncertainty. Aim for roughly 120-170 characters where feasible; meaning takes priority.",
+      "title": "Seo Description",
+      "type": "string"
+    },
+    "keywords": {
+      "description": "3–6 precise source-supported research concepts. Free search terms, not new taxonomy entries.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Keywords",
+      "type": "array"
+    },
+    "study_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Concise factual design/publication type, such as retrospective cohort, practical guide or randomized animal experiment. Not a mini-summary. Null when unclear.",
+      "title": "Study Type"
+    },
+    "limitations": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "ONLY author-stated limitations of this study, its evidence or interpretation. Explicit uncertainty in causal attribution or questions stated to remain unresolved after the findings count without a Limitations heading. A background knowledge gap motivating the study is not a reported limitation; do not assume it remains unresolved after the study. A negative result, poor clinical practice or unmet care need is a finding, not itself a study limitation. Do not supply generic design caveats, inferred weaknesses, your own arithmetic critique, or lists of what the abstract omits. Null if none is stated.",
+      "title": "Limitations"
+    },
+    "research_question": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Explicit research objective/question, briefly paraphrased. For a practical guide/editorial without a research question use null; do not turn its purpose into a newly invented study question.",
+      "title": "Research Question"
+    },
+    "population": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Studied participants, organisms, tissues or specimens, including species and group context. Distinguish measured human observations from simulated human-like responses. For reviews: subjects of the reviewed evidence. For protocols: distinguish planned subjects from already recruited/randomized participants using the source's stated status, never infer status from the publication type alone. Never the publication readership, guidance audience or hypothetical future beneficiaries. Null if not specified.",
+      "title": "Population"
+    },
+    "sample_size": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Explicit counts with their original counting unit and group/subsample role. Interviews, visits, recordings and scans are not unique participants unless explicitly equated; preserve repeat observations separately. Distinguish studies, participants, observations and model runs, and training, validation and test sets. A training count does not describe a validation effect, including in short metadata. In protocols separate target/planned enrollment from actual recruited/randomized/analyzed counts; do not relabel a reported completed enrollment as planned. If the source mixes tenses without resolving status, state the reported count neutrally. One patient is valid for an explicit single case. Never infer equal group sizes. If no actual count is supplied, return JSON null, even when the source explicitly says counts are not reported. Never put a missing-count sentence in this field. A stated observation count may remain alongside uncertainty about the unique-participant count.",
+      "title": "Sample Size"
+    },
+    "comparator": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Explicit comparison group, reference method, alternative condition or baseline. Intervention doses qualify only when a comparison between them is stated. Explicit contrasts between survey groups or preferences for named alternatives qualify; describe them as preference comparisons, not randomized controls. Do not substitute the intervention/exposure list or text saying no comparator is reported. Null when no comparator is specified.",
+      "title": "Comparator"
+    },
+    "key_result": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Main observed finding with informative reported numbers and uncertainty. Use explicit verbs for each effect: reduced an elevated marker, not the ambiguous phrase attenuated changes and increased marker. Preserve metric units, statistic identity (e.g. Spearman rho versus Pearson r), interval type and comparison context. Report individual metrics instead of an unresolved derived gap across rounds/subgroups; do not repeat that gap without paired underlying values for the same comparison. Never calculate a replacement gap or assign a CI to an unidentified estimand. Review results belong to reviewed evidence. Null for a future-study plan or guidance without results; preserve actual representative results from a demonstrated procedure.",
+      "title": "Key Result"
+    },
+    "primary_outcome": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Explicitly identifiable main measured endpoint/variable, preferably a declared primary endpoint. Do not invent a primary hierarchy, substitute the research aim or list of methods. Null for guidance/protocols/reviews unless an endpoint is explicitly described; label planned or reviewed endpoints appropriately.",
+      "title": "Primary Outcome"
+    },
+    "follow_up": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Explicit observation duration or reassessment timepoint, with its stated reference event (baseline, surgery, treatment start/end, discharge). Assessment at the end of a 12-week intervention is not 12 weeks after the intervention. Do not invent the reference event when ambiguous; retain the source wording. Distinguish treatment duration alone from observation, and planned from completed assessments. Exclude recruitment/publication date ranges, survival estimates, time-to-event results and assay execution time. Null if no observation duration or reassessment timepoint is specified; never substitute a missing-information sentence.",
+      "title": "Follow Up"
+    },
+    "study_design": {
+      "title": "Study Design",
+      "description": "Choose the primary design explicitly supported by the abstract, or null. Do not force unrepresented publication types into the nearest design.\nrandomized_trial (Randomized trial): Human intervention study with explicitly random allocation. Randomized laboratory animal experiments are experimental.\nnonrandomized_trial (Non-randomized trial): Human interventional study with explicitly nonrandom allocation or an explicitly single-arm intervention. Within-subject, crossover, sham-controlled, single-session and pilot describe other design features, not allocation. If the source does not specify allocation and is not explicitly single-arm, use null for study_design and preserve the descriptive design in study_type. Do not infer allocation from silence.\nobservational (Observational study): Cohort, case-control, cross-sectional or other observational study of participants without investigator-assigned intervention. Includes analysis of existing human records, surveys or human-authored text to characterize people and their experiences; using an established text-analysis algorithm does not make the primary design computational.\nsystematic_review (Systematic review): A review explicitly identified as a systematic review, or describing systematic evidence search and study-selection methods, without quantitative meta-analysis. The phrase systematically examines/summarizes alone does not establish this design.\nmeta_analysis (Meta-analysis): Explicit quantitative pooling of results from multiple studies; takes precedence over systematic_review when both apply.\nnarrative_review (Narrative review): Explicit narrative/literature review. A practical guide, editorial or opinion is not automatically a review.\ncase_report (Case report / series): Descriptive report of one or several individual cases, without an analytic cohort design. Small sample size alone does not establish a case series: use observational for a systematically analyzed cohort.\nexperimental (Experimental study): Nonclinical laboratory/bench, animal, cell, tissue, specimen or assay experiment. Includes randomized animal experiments and procedures demonstrated with actual biological experimental observations. Algorithm development/benchmarking remains computational, even when evaluated experimentally on a hardware testbed.\ncomputational (Computational study): Primary contribution is simulation, algorithm development or computational model evaluation. Applying an established model to characterize human experiences or associations remains observational; a new algorithm benchmark on human datasets is computational. Takes precedence over experimental for algorithm benchmarks on datasets, physical computers or edge-device testbeds; the word experimentally does not turn a computational benchmark into a biological experiment.\nprotocol (Study protocol): Prospective plan for a future study, with no results from that planned study. Takes precedence over the planned design. A laboratory procedure called a protocol is not automatically this design: use the demonstrated empirical design when actual observations are reported, or null for procedural guidance without a study.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "randomized_trial",
+        "nonrandomized_trial",
+        "observational",
+        "systematic_review",
+        "meta_analysis",
+        "narrative_review",
+        "case_report",
+        "experimental",
+        "computational",
+        "protocol",
+        null
+      ]
+    },
+    "study_systems": {
+      "items": {
+        "type": "string",
+        "enum": [
+          "human",
+          "animal",
+          "in_vitro",
+          "ex_vivo",
+          "in_silico"
+        ]
+      },
+      "title": "Study Systems",
+      "type": "array",
+      "description": "Select only systems actually studied, explicitly planned in a protocol, or central to the reviewed evidence. Origin species alone is not an in-vivo system. When more than three systems apply, prioritize systems supporting the main findings and preserve other supported systems in population. Empty array if unknown/unrepresented.\nhuman (Humans): Living human participants/patients or explicitly identified empirical data collected from humans are studied. Includes secondary clinical/imaging datasets and human-authored community posts, even without new recruitment. Keep interviews, posts, scans and people distinct in sample_size. A model described as human, human-like, cortex-like or compared with human organization does not alone establish empirical human observations; require source evidence of measured human data. Do not require a participant count when empirical data are explicit. Human-derived cultures or isolated specimens alone do not qualify.\nanimal (Animals): Living nonhuman animals are studied in vivo. A species mentioned only as the origin of isolated tissue does not qualify.\nin_vitro (Cells / cultures in vitro): Cell cultures, cell lines, organoids or reconstructed biological systems studied outside an organism.\nex_vivo (Isolated tissues / organs ex vivo): Excised tissue or organs studied outside the body, retaining native tissue structure. Report the species in population.\nin_silico (Computer models): An explicitly simulated subject, process or dynamical system is investigated, such as simulated neural activity or a synthetic network with simulated lesions. A trained predictive/segmentation model is an analysis method, not by itself a simulated study system. Model development, synthetic data augmentation, cross-validation or testing on datasets do not alone qualify. Use human only when empirical human observations are supported; otherwise leave systems empty rather than substituting in_silico for unknown data provenance. Computational study_design does not imply in_silico study_systems.",
+      "maxItems": 3
+    },
+    "methods": {
+      "items": {
+        "type": "string",
+        "enum": [
+          "fmri",
+          "structural_mri",
+          "diffusion_mri",
+          "pet",
+          "eeg",
+          "meg",
+          "electrophysiology",
+          "sequencing",
+          "histology",
+          "behavioral_testing",
+          "clinical_assessment",
+          "machine_learning",
+          "computational_modeling",
+          "brain_stimulation"
+        ]
+      },
+      "title": "Methods",
+      "type": "array",
+      "description": "Select up to three central methods actually used, explicitly planned in a protocol, or central to a review. Prefer a supported specific method (EEG/MEG) over redundant broad electrophysiology, unless distinct electrical techniques are also substantively used. Include the centrally evaluated intervention such as rTMS/brain_stimulation. Background mentions, recommendations and possible future applications do not qualify. A modality only discussed in a preference survey is not a method used by that survey. Do not approximate an unrepresented method with the nearest ID; use an empty array.\nfmri (fMRI): Functional magnetic resonance imaging, explicitly used or centrally reviewed. Includes brain BOLD MRI with hypercapnia/CO2 challenges to measure cerebrovascular reactivity; a cognitive task or the literal abbreviation fMRI is not required. Cardiac perfusion MRI does not qualify.\nstructural_mri (Structural MRI): Structural/anatomical MRI; generic MRI without an identifiable structural purpose is insufficient.\ndiffusion_mri (Diffusion MRI): Diffusion MRI, diffusion tensor imaging or diffusion-based tractography.\npet (PET): Positron emission tomography; unrelated uses of the word pet do not qualify.\neeg (EEG): Electroencephalography, including video-EEG and computational analysis, decoding or clinical reporting of existing EEG recordings. New electrode acquisition is not required; an EEG reporting algorithm uses EEG. Prefer this specific ID over redundant electrophysiology.\nmeg (MEG): Magnetoencephalography.\nelectrophysiology (Electrophysiology): Direct recording of electrical activity in cells, tissue or organisms, including ECG. Movement/flow imaging alone does not qualify.\nsequencing (Sequencing): DNA/RNA or other molecular sequencing. Measuring gene expression alone does not establish sequencing.\nhistology (Histology): Microscopic tissue examination or histopathological scoring; imaging tissue motion alone is insufficient.\nbehavioral_testing (Behavioral testing): Tasks/assays measuring behavior, cognition, learning or motor behavior of living humans/animals. Cellular movement, ciliary beating, fluid flow and material behavior are NOT behavioral tests.\nclinical_assessment (Clinical assessment): Clinical evaluation of human participants/patients, including examination or clinical diagnostic scales. A guide addressed to clinicians alone does not qualify.\nmachine_learning (Machine learning): Explicit machine-learning model training/evaluation. Ordinary regression or statistical association analysis alone does not qualify.\ncomputational_modeling (Computational modeling): Explicit simulation or mathematical/computational modeling of a system; routine statistical adjustment alone does not qualify.\nbrain_stimulation (Brain stimulation): Direct electrical, magnetic or other stimulation of the brain, not drug administration or generic cellular stimulation.",
+      "maxItems": 3
+    },
+    "conditions": {
+      "items": {
+        "type": "string",
+        "enum": [
+          "glioma",
+          "alzheimer",
+          "parkinson",
+          "als",
+          "huntington",
+          "dementia",
+          "epilepsy",
+          "stroke",
+          "multiple_sclerosis",
+          "traumatic_brain_injury",
+          "chronic_pain"
+        ]
+      },
+      "title": "Conditions",
+      "type": "array",
+      "description": "Use one substantive-connection decision for both a disease tag and any supplied topic that covers that disease. If the connection supports the tag, consider that same evidence for the covering topic; if it is incidental, select neither. A topic may cover diseases without a controlled tag, and a controlled condition may have no corresponding supplied topic. Never force a tag merely from a topic or add a topic from a disease word.\nA disease-specific outcome, analyzed risk factor, interaction or separately reported positive OR negative comparison is substantive even in a paper with a different main subject. In contrast, a diagnosis used only to obtain recording access, label an unrelated control group, describe a legal case, or list components of an aggregate multimorbidity measure is not itself a disease-specific analysis. Etiologic tallies follow the same rule as comorbidity lists: naming one glioma or neurodegenerative case among causes of a shared symptom is only membership evidence, not a separately analyzed disease component. This holds even when the list is called an etiologic analysis. Conversely, a single case with its own described disease-specific course, management or outcome qualifies; small size is not an exclusion. The named disease must define what is investigated or whose disease-specific care is evaluated, not merely who happened to supply data. Do not let this exception exclude actual disease monitoring, treatment safety or disease-specific caregiver research.\nFor brain/nervous-system imaging topics, identify the source-supported neural anatomy or application AND the analyzed imaging component. MRI/PET alone, a generic medical reconstruction benchmark, a total-body scanner, or brain language without an identified imaging measurement does not establish this connection. Use insufficient_information when anatomy/modality is unspecified, and out_of_scope when an explicitly unrelated application is established. Do not guess a benchmark's organ or modality from outside knowledge. A segmentation task or neuroimaging benchmark name is not itself an identified modality. Even with explicit brain anatomy and tumor segmentation, absent modality evidence means insufficient_information for the imaging topic; do not silently infer MRI or CT. This does not exclude cases where the source actually specifies brain MRI, PET, MEG, ultrasound or another supported modality.\nSelect up to two central conditions, including conditions whose diagnosis, monitoring, treatment or safety is directly studied or substantively reviewed. Assess this vocabulary independently of topic IDs: a clearly studied condition can have a tag even when there is no topic named after it. For a trial treating a named condition or a cohort monitoring that condition, INCLUDE its available tag even if findings are negative, inconclusive or absent. A negative finding never removes the condition studied. Check central conditions named in the title, research question and population against this vocabulary before leaving the array empty. Do not omit a supported central tag merely because the paper primarily studies a method. Never infer a disease from a method/medication or tag incidental history. Empty only if no represented condition is substantively supported.\nA subject is substantively relevant when the paper studies it directly OR studies the diagnosis, treatment, safety, complications, interactions or monitoring of an intervention explicitly linked to that subject in the source. Apply this to every topic and condition, not only one disease or drug.\nDisease-specific care, rehabilitation, quality of life, palliative care, access to care and support or decision-making for caregivers also qualify when the named disease defines the study population or intervention. The participants may be caregivers rather than patients. Use the same topical boundary for completed studies, planned protocols and reviews; absence of observed results does not remove an explicitly studied subject. Generic caregiver services or an incidental history of disease do not qualify.\nNamed diseases introduced as examples in a topic definition are not an exhaustive disease list. A supported subtype within that disease class can qualify even without its own controlled condition tag. Topic membership does not require a matching condition ID; never substitute a different disease tag or infer a disease from a nonspecific symptom alone.\nSubstantive does not mean exclusive or dominant. In a multi-subject study or review, include every in-scope subject with its own described analysis, mechanisms, risk factors, diagnostic distinctions or management discussion. A described class of drug-induced seizures within a broader toxicity review can qualify; an isolated symptom in a clinical presentation or an undiscussed list of possible adverse events does not. Apply this same component-versus-mention distinction to all topics and conditions.\nIn a mixed-diagnosis cohort, a named in-scope subgroup with separately described diagnostic yield, management or outcomes is a substantive component even if small. Preserve suspected/presumed diagnoses as uncertain; do not convert them into confirmed diagnoses. A diagnosis count in an undiscussed comorbidity list, without such a component, is insufficient.\nInclude suspected adverse reactions during treatment for an explicitly identified condition, even when another drug is a competing suspect or causality is unresolved. Uncertainty about which exposure caused harm is not uncertainty about thematic relevance. Preserve that uncertainty in the summary and facts; inclusion must not imply proven causation.\nFor methods topics, research on the method's safety, reliability, limitations or complications is directly relevant. It need not report a beneficial result. For preclinical safety/toxicology, require an explicit research aim or interpretation connecting the work to treatment of the in-scope condition; the drug's usual indication in introductory background alone is insufficient. Animal/cell models are not excluded when that substantive connection is present.\nExclude incidental patient history, medication lists, exclusion criteria, unrelated uses of a drug and generic toxicity without an explicit therapeutic research connection. A topic is not established by the drug name or its known indications. Missing or inconclusive efficacy/causality does not itself justify out_of_scope. Use insufficient_information only when the available source cannot establish the subject connection.\nglioma (Glioma): Glioma, glioblastoma, astrocytoma or oligodendroglioma is explicitly studied, monitored or treated, or defines a disease-specific care population. This includes a supported component of a broader study; a method-focused study can still substantively study that disease.\nalzheimer (Alzheimer's disease): Alzheimer disease is explicitly studied, monitored or treated, or defines a disease-specific care population. This includes a supported component of a broader study; a method-focused study can still substantively study that disease.\nparkinson (Parkinson's disease): Parkinson disease is explicitly studied, monitored or treated, or defines a disease-specific care population. This includes a supported component of a broader study; a method-focused study can still substantively study that disease.\nals (Amyotrophic lateral sclerosis): Amyotrophic lateral sclerosis is a central research subject; unrelated expansions of ALS do not qualify.\nhuntington (Huntington's disease): Huntington disease is explicitly studied, monitored or treated, or defines a disease-specific care population. This includes a supported component of a broader study; a method-focused study can still substantively study that disease.\ndementia (Dementia): Dementia defines a studied syndrome or disease-specific care/caregiver population; do not add it automatically whenever Alzheimer disease is tagged.\nepilepsy (Epilepsy): Epilepsy/seizures are substantively studied, including diagnosis, monitoring, treatment, treatment safety, complications or a separately analyzed risk/outcome. Includes seizure mechanisms and interventions in explicit animal status-epilepticus models; clinical recruitment is not required. An implemented diagnostic seizure-analysis component can qualify within an evaluated clinical system, without inventing separately reported performance. Incidental history, future capabilities or a disease label used only for recording access/unrelated controls do not qualify.\nstroke (Stroke): Stroke diagnosis, differential diagnosis, mechanism, treatment or outcomes are central, rather than merely an initially excluded diagnosis.\nmultiple_sclerosis (Multiple sclerosis): Multiple sclerosis is explicitly studied, monitored or treated, or defines a disease-specific care population. This includes a supported component of a broader study; a method-focused study can still substantively study that disease.\ntraumatic_brain_injury (Traumatic brain injury): Traumatic brain injury is explicitly studied, monitored or treated, or defines a disease-specific care population. This includes a supported component of a broader study; a method-focused study can still substantively study that disease.\nchronic_pain (Chronic pain): Source-supported chronic/persistent pain is substantively studied. Respect an explicit acute or subacute designation: do not relabel it chronic merely because pain persisted, or infer chronicity from a duration threshold. Incidental pain symptoms do not qualify.",
+      "maxItems": 2
+    },
+    "topic_status": {
+      "anyOf": [
+        {
+          "enum": [
+            "matched",
+            "out_of_scope",
+            "insufficient_information"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Topic Status"
+    },
+    "primary_topic": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Main matching topic ID from supplied topic definitions; null unless matched.",
+      "title": "Primary Topic"
+    },
+    "topic_ids": {
+      "description": "All directly relevant supplied topic IDs. No incidental mentions; no new topics. Empty unless matched.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Topic Ids",
+      "type": "array"
+    },
+    "topic_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "One short source-grounded sentence explaining the topical decision, including exclusion or insufficient information. No confidence score.",
+      "title": "Topic Reason"
+    }
+  },
+  "required": [
+    "title",
+    "summary",
+    "seo_title",
+    "seo_description",
+    "keywords",
+    "study_type",
+    "limitations",
+    "research_question",
+    "population",
+    "sample_size",
+    "comparator",
+    "key_result",
+    "primary_outcome",
+    "follow_up",
+    "study_design",
+    "study_systems",
+    "methods",
+    "conditions",
+    "topic_status",
+    "primary_topic",
+    "topic_ids",
+    "topic_reason"
+  ],
+  "title": "ArticleContent",
+  "type": "object"
+}
