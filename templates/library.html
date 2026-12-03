@@ -1,7 +1,77 @@
-{% extends 'base.html' %}{% block content %}
-<section class="hero"><p class="eyebrow">YOUR NEXT DEEP READ</p><h1>Your reading list</h1><p>Keep interesting papers close. Saved on this browser, on this device.</p></section>
-<div class="results-toolbar"><label>Show <select id="library-filter"><option value="all">All saved papers</option><option value="unread">Unread</option><option value="read">Read</option></select></label><label>Collection <select id="library-collection"><option value="">All collections</option></select></label><button id="export-library" class="secondary">Export saved papers as RIS</button></div>
-<details class="panel"><summary>Manage collections</summary><form id="create-collection" class="stack"><label>New collection name<input name="name" maxlength="80" required></label><button type="submit">Create collection</button></form><div class="detail-actions"><button type="button" id="rename-collection" class="secondary">Rename selected collection</button><button type="button" id="delete-collection" class="text-button">Delete selected collection</button></div></details>
-<details class="panel"><summary>Back up or transfer your library</summary><p>Export a JSON file to transfer saved papers, reading marks, notes, collections and searches to another browser or the new domain. Import it there to merge with existing data. Paper IDs must refer to the same NeuroReadout catalogue.</p><p class="small muted">Notes are included in the file. Opening a paper records a visit; only “Mark read” changes its reading status. Existing read marks are preserved.</p><button type="button" id="backup-library" class="secondary">Download library backup</button><label class="import-label">Choose a library backup<input id="import-library" type="file" accept=".json,application/json"></label><p id="import-preview" role="status"></p><button type="button" id="confirm-import" hidden>Merge this library</button></details>
-<p id="library-status" role="status" class="muted"></p><div id="library-grid" class="article-grid" aria-label="Saved papers"></div>
+{% extends 'base.html' %}
+{% block content %}
+<section class="hero page-heading">
+  <div><h1>Library</h1><p>Keep papers for your work, organize collections, and return to your notes.</p><p class="small muted">Stored in this browser. Back up your library before changing browsers or clearing browser data.</p></div>
+  <button type="button" class="secondary" data-dialog-open="backup-dialog"><img class="icon" src="/static/icons/download.svg" alt="">Back up or transfer</button>
+</section>
+
+<div id="library-recovered" class="library-message" role="status" hidden></div>
+<section id="library-storage-error" class="library-message library-error" aria-labelledby="library-storage-title" hidden>
+  <h2 id="library-storage-title">Your library could not be opened</h2>
+  <p id="library-storage-message"></p>
+  <p>Your saved data has not been cleared. Download the current data before restoring a valid backup.</p>
+  <div class="detail-actions">
+    <button type="button" id="download-raw-library" class="secondary">Download current data</button>
+    <button type="button" class="secondary" data-dialog-open="backup-dialog">Open backup and recovery</button>
+  </div>
+</section>
+
+<div class="library-layout">
+  <aside class="library-sidebar" aria-label="Library views">
+    <p class="eyebrow">YOUR LIBRARY</p>
+    <button type="button" id="library-all" class="sidebar-link" aria-current="true"><img class="icon" src="/static/icons/book.svg" alt="">All saved papers</button>
+    <button type="button" id="library-history" class="sidebar-link" aria-current="false"><img class="icon" src="/static/icons/clock.svg" alt="">Read history</button>
+    <label class="collection-select" for="library-collection">Collection<select id="library-collection"><option value="">All collections</option></select></label>
+    <div id="collection-links" class="collection-links" aria-label="Collections"></div>
+    <button type="button" id="manage-collections" class="text-button" data-dialog-open="collections-dialog"><img class="icon" src="/static/icons/folder.svg" alt="">Manage collections</button>
+    <div class="aside-note"><img class="icon large-icon" src="/static/icons/shield.svg" alt=""><h3>Your personal workspace</h3><p>Save keeps a paper for later. Read history contains papers you explicitly marked read, including papers you did not save.</p></div>
+  </aside>
+
+  <section class="library-content" aria-labelledby="library-view-title">
+    <div class="library-view-heading"><h2 id="library-view-title" tabindex="-1">All saved papers</h2><p id="library-view-description" class="muted">Papers you chose to keep. Add a collection or a note to remember why they matter.</p></div>
+    <div class="results-toolbar">
+      <p id="library-status" role="status" class="muted"></p>
+      <div class="toolbar-actions">
+        <label id="library-status-filter" for="library-filter">Reading status<select id="library-filter"><option value="all">All statuses</option><option value="unread">Unread</option><option value="read">Read</option></select></label>
+        <button type="button" id="export-library" class="secondary"><img class="icon" src="/static/icons/download.svg" alt="">Export this view · RIS</button>
+      </div>
+    </div>
+    <p id="library-export-result" class="small muted" role="status"></p>
+    <div id="library-grid" class="article-grid" aria-label="Library papers"></div>
+    <noscript><div class="empty-state"><h2>JavaScript is required</h2><p>Enable JavaScript to open your library, collections and notes.</p><a class="button" href="/">Browse papers</a></div></noscript>
+  </section>
+</div>
+
+<dialog id="collections-dialog" aria-labelledby="collections-dialog-title">
+  <div class="dialog-header"><h2 id="collections-dialog-title">Manage collections</h2><button type="button" class="icon-button" data-dialog-close aria-label="Close dialog"><img class="icon" src="/static/icons/close.svg" alt=""></button></div>
+  <div class="dialog-body">
+    <p>Collections group saved papers for a topic or task. Use Add to collection on a paper to put it in a collection.</p>
+    <form id="create-collection" class="stack"><label>New collection name<input name="name" maxlength="80" required></label><button type="submit">Create collection</button></form>
+    <div class="collection-management">
+      <label class="collection-select" for="manage-collection">Choose a collection<select id="manage-collection"><option value="">Choose a collection</option></select></label>
+      <label for="rename-collection-name">New name<input id="rename-collection-name" maxlength="80" autocomplete="off"></label>
+      <div class="detail-actions"><button type="button" id="rename-collection" class="secondary">Rename collection</button><button type="button" id="delete-collection" class="text-button">Delete collection</button></div>
+      <p class="small muted">Deleting a collection keeps its papers in your Library and preserves their notes and read marks.</p>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="backup-dialog" aria-labelledby="backup-dialog-title">
+  <div class="dialog-header"><h2 id="backup-dialog-title">Back up or transfer your library</h2><button type="button" class="icon-button" data-dialog-close aria-label="Close dialog"><img class="icon" src="/static/icons/close.svg" alt=""></button></div>
+  <div class="dialog-body">
+    <p>A JSON backup includes saved papers, read marks, notes, collections and saved searches. Keep it to transfer your library to another browser or domain using the same NeuroReadout catalogue.</p>
+    <p class="small muted">Notes are included in this file. Article texts and your comparison selection are not included; Save does not download papers for offline reading. RIS exports bibliography only.</p>
+    <button type="button" id="backup-library" class="secondary">Download library backup</button>
+    <label class="import-label" for="import-library">Choose a library backup<input id="import-library" type="file" accept=".json,application/json"></label>
+    <p class="small muted">Adding data from a backup keeps your current notes and combines saved papers, read marks and collections. Older marks you removed may return. Review the preview before adding the data.</p>
+    <p id="import-preview" role="status"></p>
+    <button type="button" id="confirm-import" hidden>Add data from backup</button>
+    <section id="recovery-warning" class="library-message library-error" aria-labelledby="recovery-title" hidden>
+      <h3 id="recovery-title">Restore a damaged library</h3>
+      <p>Restoration replaces unreadable library data with the chosen backup. It cannot merge changes from the damaged data. Download the current data first so you keep a separate copy.</p>
+      <button type="button" id="download-raw-backup" class="secondary">Download current data</button>
+    </section>
+    <button type="button" id="recover-library" hidden>Restore library from this backup</button>
+  </div>
+</dialog>
 {% endblock %}

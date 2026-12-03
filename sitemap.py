@@ -9,7 +9,7 @@ from content import path_for
 from database import Article, Category, database
 from topics import visibility
 NS = 'http://www.sitemaps.org/schemas/sitemap/0.9'
-PAGES = ('/', '/about/', '/methodology/', '/contact/', '/privacy/', '/terms/')
+PAGES = ('/',)
 
 def build_sitemaps(db_store=database, settings=None):
     settings = settings or Settings.from_env()
@@ -45,6 +45,10 @@ def build_sitemaps(db_store=database, settings=None):
         if batch:
             write_chunk(batch)
     index = Element('sitemapindex', xmlns=NS)
+    # Page state is small and dynamic: draft saves never change this endpoint,
+    # and unpublishing takes effect without rebuilding the article sitemap.
+    item = SubElement(index, 'sitemap')
+    SubElement(item, 'loc').text = settings.site_url + '/sitemap-pages.xml'
     for filename in filenames:
         item = SubElement(index, 'sitemap')
         SubElement(item, 'loc').text = settings.site_url + '/' + filename

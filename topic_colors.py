@@ -10,5 +10,8 @@ def topic_styles(topics):
         linear = [c/12.92 if c <= .04045 else ((c+.055)/1.055)**2.4 for c in rgb]
         luminance = sum(c*w for c,w in zip(linear, (.2126,.7152,.0722)))
         text = '#000000' if (luminance+.05)/.05 >= 1.05/(luminance+.05) else '#ffffff'
-        rules.append(f'.topic-label.topic-{topic.id} {{ background-color: {color}; color: {text}; }}')
+        rules.append(f'.topic-label.topic-{topic.id} {{ --topic-color: {color}; background-color: {color}; color: {text}; }}')
+        rules.append('@supports (background: color-mix(in srgb, white, black)) {'
+                     f'.topic-label.topic-{topic.id} {{ background-color: color-mix(in srgb, {color} 15%, var(--card)); color: var(--text); }}'
+                     '}')
     return '\n'.join(rules)

@@ -17,7 +17,7 @@ class Filters(BaseModel):
     source: Literal['', 'PubMed', 'arXiv'] = ''
     order: Literal['desc', 'asc'] = 'desc'
     sort_by: Literal['date', 'id'] = 'date'
-    limit: int = Field(20, ge=1, le=100)
+    limit: int = Field(20, ge=1, le=250)
     offset: int = Field(0, ge=0, le=1000000)
     study_design: str = ''
     study_system: str = ''

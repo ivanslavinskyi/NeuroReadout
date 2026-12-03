@@ -8,19 +8,23 @@
   <meta property="og:type" content="{% if article %}article{% else %}website{% endif %}">
   <meta property="og:site_name" content="NeuroReadout"><meta property="og:title" content="{{ title }}">
   <meta property="og:description" content="{{ description }}"><meta property="og:url" content="{{ canonical }}">
-  <meta property="og:image" content="{{ share_image }}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="NeuroReadout — Neuroscience research, made readable">
+  <meta property="og:image" content="{{ share_image }}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="NeuroReadout — Neuroscience papers">
   <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{{ share_image }}"><meta name="twitter:title" content="{{ title }}"><meta name="twitter:description" content="{{ description }}">
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/topic-colors.css"><script src="/static/workspace.js" defer></script><script src="/static/app.js" defer></script><script src="/static/research.js" defer></script>
+  <meta name="theme-color" content="#F7F5EF">
+  <link rel="icon" href="/static/brain-mark.png" type="image/png">
+  <link rel="apple-touch-icon" href="/static/brain-mark.png">
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/fonts/manrope.css"><link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/static/library.css"><link rel="stylesheet" href="/static/arrival-counts.css"><link rel="stylesheet" href="/static/page-content.css"><link rel="stylesheet" href="/topic-colors.css"><script src="/static/workspace.js" defer></script><script src="/static/app.js" defer></script><script src="/static/library.js" defer></script><script src="/static/research.js" defer></script><script src="/static/interface.js" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="header-inner">
-  <a class="brand" href="/" aria-label="NeuroReadout home"><span class="brand-icon" aria-hidden="true">N</span><span>Neuro<span class="brand-light">Readout</span><small>YOUR RESEARCH, IN FOCUS</small></span></a>
-  <nav aria-label="Main navigation"><a href="/">Research</a><a href="/library/">Reading list <span id="saved-count" class="count">0</span></a><a href="/searches/">Saved searches</a><a href="/compare/" id="compare-link">Compare <span id="compare-count" class="count">0</span></a></nav><button type="button" id="theme-toggle" class="theme-button" aria-label="Switch color theme">◐</button>
+  <a class="brand" href="/" aria-label="NeuroReadout home"><img src="/static/brain-mark.png" width="46" height="46" alt=""><span>Neuro<strong>Readout</strong></span></a>
+  {% set path = request.url.path %}
+  <nav aria-label="Main navigation"><a href="/" {% if path == '/' or path.startswith('/topics/') or path.startswith('/articles/') %}aria-current="page"{% endif %}>Research</a><a href="/library/" {% if path == '/library/' %}aria-current="page"{% endif %}>Library <span id="saved-count" class="count" aria-label="Saved papers">0</span></a><a href="/searches/" {% if path == '/searches/' %}aria-current="page"{% endif %}>Saved searches</a><a href="/compare/" id="compare-link" {% if path == '/compare/' %}aria-current="page"{% endif %}>Compare <span id="compare-count" class="count">0</span></a></nav><button type="button" id="theme-toggle" class="theme-button" aria-label="Switch color theme"><img class="icon theme-moon" src="/static/icons/moon.svg" alt=""><img class="icon theme-sun" src="/static/icons/sun.svg" alt=""></button>
 </div></header>
 <main id="main" class="container">{% block content %}{% endblock %}</main>
-<footer class="site-footer"><div class="container footer-inner"><span>NeuroReadout <span class="muted">· Research, with context.</span></span><nav aria-label="Footer"><a href="/about/">About</a><a href="/methodology/">Methodology</a><a href="/rss.xml">RSS</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav></div></footer>
+<footer class="site-footer"><div class="container footer-inner"><div class="footer-brand">Neuro<strong>Readout</strong></div><nav aria-label="Footer">{% for item in page_navigation %}<a href="/{{ item.slug }}/">{{ item.nav_label or item.title }}</a>{% endfor %}<a href="/rss.xml">RSS</a></nav></div></footer>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 </body></html>

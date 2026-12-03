@@ -1,10 +1,27 @@
 {% macro card(a) %}
-<article class="article-card" data-article="{{ a.id }}" aria-labelledby="feed-title-{{ a.id }}">
-  <div class="card-meta"><span class="topic-label topic-{{ a.category_id }}">{{ a.category_name }}</span><span>{{ a.source }}{% if a.source == 'arXiv' %} · Preprint{% endif %}</span></div>
+<article class="article-card" data-article="{{ a.id }}" data-paper-title="{{ a.title }}" data-paper-path="{{ a.path }}" data-paper-url="{{ a.url or '' }}" data-paper-doi="{{ a.doi or '' }}" data-paper-source="{{ a.source }}" data-paper-source-id="{{ a.source_id or '' }}" aria-labelledby="feed-title-{{ a.id }}">
+  <div class="card-meta"><span class="topic-label topic-{{ a.category_id }}">{{ a.category_name }}</span><span>{{ a.source }}{% if a.source == 'arXiv' %} · Preprint{% endif %}</span><span class="meta-date">{{ a.date_label }}</span></div>
   {% if a.source_status and a.source_status != 'preprint' %}<p class="source-alert">Source status: {{ a.source_status }}</p>{% endif %}
   {% if a.source_text_notice %}<p class="small muted">Source: {{ a.source_text_label }}</p>{% endif %}
   <h2 id="feed-title-{{ a.id }}"><a href="{{ a.path }}">{{ a.title }}</a></h2>
   <p class="article-summary" id="feed-summary-{{ a.id }}">{{ a.summary or ('No summary is available for this record.' if a.summary_unavailable else 'Summary is being prepared. Open the research record for the original source.') }}</p>
-  <div class="card-bottom"><span class="muted">{{ a.date_label }}</span><div class="card-actions"><button type="button" class="text-button summary-toggle" aria-expanded="false" aria-controls="feed-summary-{{ a.id }}" hidden>Show summary</button><button type="button" class="text-button save-button" data-id="{{ a.id }}" aria-pressed="false">Save</button><button type="button" class="text-button read-button" data-id="{{ a.id }}" aria-pressed="false">Mark read</button><button type="button" class="text-button compare-button" data-id="{{ a.id }}" aria-pressed="false">Compare</button>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Source ↗</a>{% endif %}</div></div>
+  {% if a.study_type or a.facet_labels.methods %}<div class="paper-facts">{% if a.study_type %}<span><img class="icon" src="/static/icons/file.svg" alt="">{{ a.study_type }}</span>{% endif %}{% if a.facet_labels.methods %}<span>{{ a.facet_labels.methods|join(', ') }}</span>{% endif %}</div>{% endif %}
+  <div class="card-bottom">
+    <a class="read-summary" href="{{ a.path }}">Read summary <img class="icon" src="/static/icons/arrow.svg" alt=""></a>
+    <div class="card-actions">
+      <button type="button" class="text-button summary-toggle" aria-expanded="false" aria-controls="feed-summary-{{ a.id }}" hidden>Show summary</button>
+      <button type="button" class="text-button save-button" data-id="{{ a.id }}" aria-pressed="false" title="Save to your library">Save</button>
+      <button type="button" class="text-button collection-button" data-id="{{ a.id }}">Add to collection</button>
+      <button type="button" class="text-button compare-button" data-id="{{ a.id }}" aria-pressed="false">Compare</button>
+      <details class="paper-more-actions">
+        <summary aria-label="More actions for this paper">More</summary>
+        <div class="paper-more-content">
+          <button type="button" class="text-button read-button" data-id="{{ a.id }}" aria-pressed="false">Mark read</button>
+          <button type="button" class="text-button note-button" data-id="{{ a.id }}">Add note</button>
+        </div>
+      </details>
+      {% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Source <img class="icon" src="/static/icons/external.svg" alt=""></a>{% endif %}
+    </div>
+  </div>
 </article>
 {% endmacro %}

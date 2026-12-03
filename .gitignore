@@ -45,3 +45,7 @@ database/query-backups/
 
 # Local design exploration and brand assets
 /design/
+
+# Local CMS uploads and editor build dependencies
+/database/page-media/
+/frontend/node_modules/

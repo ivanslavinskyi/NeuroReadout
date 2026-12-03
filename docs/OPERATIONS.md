@@ -32,13 +32,13 @@ Protect `.env`, the database and snapshots with host filesystem permissions. The
 ## First deployment or upgrade
 
 1. Stop the existing web process, durable update worker and scheduled collectors. Keep the previous code/environment for rollback.
-2. Create a consistent timestamped database snapshot with `tools/backup_db.py`.
+2. Create a consistent timestamped database snapshot with `tools/backup_db.py`. Include the `page-media/` directory beside the database in the same protected backup set.
 3. Check out the reviewed `main` revision from `https://github.com/ivanslavinskyi/NeuroReadout.git`. Install the pinned requirements in a fresh virtual environment using Python 3.12.
 4. Set the production `SITE_URL` to `https://neuroreadout.com`, API key and database/sitemap paths.
-5. Run `python init_db.py`. It migrates only; it does not recreate topics or reset passwords.
+5. Run `python init_db.py`. Schema 10 adds page storage/history/aliases, imports the five existing information pages once, and adds arrival-count indexes. It does not recreate topics, reset passwords or regenerate articles.
 6. For a new installation only, run `python init_db.py --seed --admin`. To intentionally reset an existing password, run `python init_db.py --admin`.
 7. Run `python sitemap.py`, the offline tests, and a small paid synthetic `python summarize_articles.py --check-model` if checking provider access.
-8. Start one Uvicorn worker behind an HTTPS reverse proxy. Confirm `/health`, an article, a search, admin login and `/sitemap.xml`.
+8. Start one Uvicorn worker behind an HTTPS reverse proxy. Confirm `/health`, an article, a search, admin login, a seeded page, `/sitemap.xml` and `/sitemap-pages.xml`.
 9. Start collection/generation timers. Inspect the first bounded run's status; no corpus-wide regeneration is necessary.
 
 Example web command:
@@ -47,11 +47,27 @@ Example web command:
 .venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Configure the reverse proxy with HTTPS, a reasonable body limit (128 KiB), request timeouts and login endpoint rate limiting. Forward client IPs only from trusted proxy addresses. Do not expose Uvicorn directly to the internet or trust arbitrary forwarded headers. Keep backups outside the web root.
+Configure the reverse proxy with HTTPS, a default mutation-body limit of 128 KiB, request timeouts and login endpoint rate limiting. Allow up to **5 MiB only for `POST /api/admin/pages/media`** so the page editor can upload images; do not raise every route's limit. Forward client IPs only from trusted proxy addresses. Do not expose Uvicorn directly to the internet or trust arbitrary forwarded headers. Keep backups outside the web root.
 
 Provision DNS and a TLS certificate for `neuroreadout.com` before switching traffic. If `www.neuroreadout.com` is served, redirect it to the canonical apex origin. Provision `contact@neuroreadout.com` (including mail routing) before launch; it is the address published on contact/privacy pages and in `SECURITY.md`. Git configuration and `.env` edits do not provision these services.
 
-The application caps mutation bodies at 128 KiB before JSON parsing, including chunked bodies, and rejects malformed Content-Length. Keep the proxy limit as an additional boundary. An OS/service manager must restart failed web processes. The project does not install services or modify a user's scheduler automatically.
+The application caps mutation bodies at 128 KiB before JSON parsing, including chunked bodies, with the same explicit 5 MiB image-upload exception. It rejects malformed Content-Length. Keep the proxy limit as an additional boundary. An OS/service manager must restart failed web processes. The project does not install services or modify a user's scheduler automatically.
+
+## Page editor and media
+
+Admin → Pages manages drafts and published pages; see [Page management](STATIC_PAGES.md). The production editor bundle is shipped in `static/`. Node.js is not a production runtime dependency. To rebuild it after changing `frontend/` sources:
+
+```bash
+cd frontend
+npm ci
+npm run build
+```
+
+Deploy the rebuilt bundle with the backend, templates and styles. Keep the existing authentication, CSRF and Content Security Policy protections; the editor loads locally and does not require a CDN or inline-script exception.
+
+Uploaded PNG, JPEG and WebP files are stored under `DATABASE_PATH.parent/page-media/`. The service account needs write access there. Inputs are limited to 5 MiB, 20 megapixels and 10,000 pixels per side; decoded pixels are re-encoded without metadata. SVG and animated images are rejected. Uploaded assets remain available to administrators while in drafts; anonymous visitors can read an image only while a published page references it. Route `/page-media/` through the application, not an unauthenticated static-file alias, to preserve that check.
+
+Trashing a page does not delete its media files. Preserve these files for history restoration; no automatic orphan-file cleanup is performed. `/sitemap-pages.xml` reads current publication state directly, so publishing or unpublishing pages does not require regenerating the article sitemap. Run `python sitemap.py` during this upgrade to add the page sitemap to the sitemap index.
 
 ## Optional reviewed query upgrade
 
@@ -73,7 +89,7 @@ This read-only command reports each configured source lane, queue, budget and ob
 
 ## Durable corpus updates
 
-See `BULK_UPDATES.md`. The admin form queues a fixed job; an explicitly launched `python worker.py` processes it. `--once` limits execution to one selected item. These commands can incur API charges. Use one service-managed worker, retain existing ordinary schedules, and set provider spending controls. Queued jobs survive web/browser restarts; the worker reports offline while stopped. Do not start this service during a review that prohibits real corpus processing. Run the schema v8 migration before starting this release. Old articles retain content versions 0–5 and their stored content, but remain outside public discovery until updated under contract 6. See TOPIC_RELEVANCE.md for policy versioning and exclusions.
+See `BULK_UPDATES.md`. The admin form queues a fixed job; an explicitly launched `python worker.py` processes it. `--once` limits execution to one selected item. These commands can incur API charges. Use one service-managed worker, retain existing ordinary schedules, and set provider spending controls. Queued jobs survive web/browser restarts; the worker reports offline while stopped. Do not start this service during a review that prohibits real corpus processing. Run the schema 10 migration before starting this release. Old articles retain content versions 0–5 and their stored content, but remain outside public discovery until updated under contract 6. See TOPIC_RELEVANCE.md for policy versioning and exclusions.
 
 ## Backups and restore drill
 
@@ -85,13 +101,15 @@ python tools/backup_db.py database/articles.db snapshots/articles-2026-11-26.db
 
 It refuses to overwrite an existing destination. Schedule daily backups, retain several recent versions, and copy encrypted/protected snapshots off-host according to your own retention policy. Snapshots contain admin password hashes and session data and must not be public.
 
+The SQLite snapshot includes page content, publication state, aliases and history, but **not uploaded image bytes**. Also copy the `page-media/` directory beside the source database. For a consistent backup set, stop web/editor writes while capturing both. Keep draft images private in backup storage. A database-only restore can leave page images missing.
+
 To test or perform a restore:
 
 1. Stop the web service and worker before switching databases.
 2. Copy a chosen snapshot to a **new** path using `tools/backup_db.py`; keep the current database and its WAL sidecars intact for investigation.
-3. Point `DATABASE_PATH` to the restored path. Run `python init_db.py` if restoring an older schema. Never open a v2/v3/v4/v5/v6/v7/v8 database with the legacy application's migration script.
+3. Restore the corresponding `page-media/` directory beside the new database, then point `DATABASE_PATH` to that database. Run `python init_db.py` if restoring an older schema. Never open a current database with the legacy application's migration script.
 4. Reset the admin password with `init_db.py --admin` to revoke restored sessions when appropriate.
-5. Rebuild sitemap and verify counts, a known article, search, admin login and `PRAGMA quick_check`.
+5. Rebuild sitemap and verify counts, a known article, search, admin login, a published page and image, draft privacy and `PRAGMA quick_check`.
 6. Restart the web service and timers. Only retire the previous database after the restored service is verified.
 
 For code rollback, restore the pre-upgrade database snapshot alongside the matching old code. There is no destructive in-place down migration.

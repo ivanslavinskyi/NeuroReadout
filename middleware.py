@@ -9,9 +9,10 @@ class RequestBodyLimit:
     async def __call__(self, scope, receive, send):
         if scope['type'] != 'http' or scope['method'] not in ('POST', 'PUT', 'PATCH'):
             return await self.app(scope, receive, send)
+        limit = 5 * 1024 * 1024 if scope.get('path') == '/api/admin/pages/media' and scope['method'] == 'POST' else self.limit
         length = dict(scope.get('headers', [])).get(b'content-length')
         try:
-            if length is not None and (int(length) < 0 or int(length) > self.limit):
+            if length is not None and (int(length) < 0 or int(length) > limit):
                 return await JSONResponse({'detail': 'Request too large'}, status_code=413)(scope, receive, send)
         except ValueError:
             return await JSONResponse({'detail': 'Invalid Content-Length'}, status_code=400)(scope, receive, send)
@@ -21,7 +22,7 @@ class RequestBodyLimit:
             if event['type'] == 'http.disconnect':
                 return
             body.extend(event.get('body', b''))
-            if len(body) > self.limit:
+            if len(body) > limit:
                 return await JSONResponse({'detail': 'Request too large'}, status_code=413)(scope, receive, send)
             if not event.get('more_body', False):
                 break

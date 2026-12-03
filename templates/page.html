@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="prose-layout">
+  <article class="prose cms-content"><h1>{{ heading }}</h1>{{ body_html|safe }}</article>
+  <aside class="prose-aside"><nav aria-label="Information pages">
+    {% for item in page_navigation %}<a href="/{{ item.slug }}/" {% if page == item.slug %}aria-current="page"{% endif %}>{{ item.nav_label or item.title }}<img class="icon" src="/static/icons/arrow.svg" alt=""></a>{% endfor %}
+  </nav></aside>
+</div>
+{% endblock %}

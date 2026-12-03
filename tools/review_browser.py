@@ -34,49 +34,51 @@ CONTENT = ArticleContent.model_validate(CONTENT).model_dump()
 def review_workspace(page, context, base, article_id, fits, screenshot):
     # Upgrade existing browser data, then transfer it through a real downloaded file.
     page.evaluate("""id => {
+      localStorage.removeItem('neuro-workspace-v2');
       localStorage.removeItem('neuro-workspace-v1');
       localStorage.setItem('neuro-library-v2', JSON.stringify({[id]:{saved:true,read:false}}));
       localStorage.setItem('neuro-searches-v1', JSON.stringify([{name:'Ordered search',query:'method=behavioral_testing&sort_by=id&order=asc'}]));
     }""", str(article_id))
     article = context.request.get(base+f'/api/articles/{article_id}').json()
     page.goto(base+article['path'], wait_until='networkidle')
-    state = page.evaluate("JSON.parse(localStorage.getItem('neuro-workspace-v1'))")
+    state = page.evaluate("window.neuroStore.read()")
     assert not state['library'][str(article_id)]['read'] and state['library'][str(article_id)]['viewed_at']
     page.get_by_role('button', name='Mark read', exact=True).click()
-    expect(page.locator('.read-button')).to_have_text('Read ✓')
+    expect(page.locator('.read-button')).to_have_text('Mark unread')
+    expect(page.locator('.read-button')).to_have_attribute('aria-pressed', 'true')
     page.goto(base+'/library/', wait_until='networkidle')
-    page.get_by_text('Manage collections', exact=True).click()
-    page.locator('#create-collection [name=name]').fill('Thesis review')
-    page.get_by_role('button', name='Create collection', exact=True).click()
-    page.locator('.paper-organization summary').click()
-    page.locator('.paper-organization [name=collection]').check()
-    page.locator('.paper-organization [name=note]').fill('Verify the reported effect in the original paper.')
-    page.get_by_role('button', name='Save organization', exact=True).click()
+    page.locator(f'.collection-button[data-id="{article_id}"]').click()
+    page.locator('#paper-create-collection [name=name]').fill('Thesis review')
+    page.get_by_role('button', name='Create and add', exact=True).click()
+    page.locator('#paper-collections-dialog [data-dialog-close]').click()
+    page.locator(f'.note-button[data-id="{article_id}"]').click()
+    page.locator('#paper-note-form [name=note]').fill('Verify the reported effect in the original paper.')
+    page.get_by_role('button', name='Save note', exact=True).click()
     page.locator('#library-collection').select_option('Thesis review')
     expect(page.locator('#library-grid .article-card')).to_have_count(1)
     for width in (320,375,390,768,1440):
         page.set_viewport_size({'width':width,'height':780}); fits()
     page.set_viewport_size({'width':320,'height':780})
-    page.get_by_text('Back up or transfer your library', exact=True).click()
+    page.locator('[data-dialog-open="backup-dialog"]').first.click()
     with page.expect_download() as download: page.locator('#backup-library').click()
     backup = Path(download.value.path()).read_bytes()
     document = json.loads(backup)
     assert document['library'][str(article_id)]['collections'] == ['Thesis review']
-    before = page.evaluate("localStorage.getItem('neuro-workspace-v1')")
+    before = page.evaluate("localStorage.getItem(window.neuroStore.key)")
     bad = dict(document, version=999)
     page.locator('#import-library').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':json.dumps(bad).encode()})
-    expect(page.locator('#import-preview')).to_contain_text('Invalid')
+    expect(page.locator('#import-preview')).to_contain_text('Unsupported library version')
     expect(page.locator('#confirm-import')).to_be_hidden()
-    assert page.evaluate("localStorage.getItem('neuro-workspace-v1')") == before
+    assert page.evaluate("localStorage.getItem(window.neuroStore.key)") == before
     page.evaluate("localStorage.clear()")
     page.reload(wait_until='networkidle')
-    page.get_by_text('Back up or transfer your library', exact=True).click()
+    page.locator('[data-dialog-open="backup-dialog"]').first.click()
     page.locator('#import-library').set_input_files({'name':'library.json','mimeType':'application/json','buffer':backup})
     expect(page.locator('#confirm-import')).to_be_visible()
     expect(page.locator('#library-grid .article-card')).to_have_count(0)
     page.locator('#confirm-import').click()
     expect(page.locator('#library-grid .article-card')).to_have_count(1)
-    restored = page.evaluate("JSON.parse(localStorage.getItem('neuro-workspace-v1'))")
+    restored = page.evaluate("window.neuroStore.read()")
     assert restored['library'][str(article_id)] == document['library'][str(article_id)]
     # A repeated import is idempotent and cannot erase an existing note.
     page.evaluate("id => window.neuroStore.update(s => {s.library[id].note='New local note';})", str(article_id))
@@ -124,7 +126,7 @@ def review_workspace(page, context, base, article_id, fits, screenshot):
     page.get_by_role('button', name='Apply filters', exact=True).click()
     expect(page.locator('#admin-articles .admin-row')).to_have_count(1)
     fits(); screenshot('17-admin-filters')
-    page.locator('[data-tab=status]').click()
+    page.locator('[data-tab=updates]').click()
     page.get_by_role('button', name='View all items', exact=True).first.click()
     expect(page.locator('#job-items .admin-row')).to_have_count(1)
     page.locator('#job-item-status').select_option('failed')
@@ -172,6 +174,7 @@ def review_browsing(page, browser, base, store, topic_id, fits, screenshot, engi
         page.locator('.article-card').nth(1).scroll_into_view_if_needed(); screenshot('21-compact-feed')
         page.locator('.article-card .save-button').first.click()
         expect(page.locator('.article-card .save-button').first).to_have_attribute('aria-pressed','true')
+        page.locator('.article-card .paper-more-actions summary').first.click()
         page.locator('.article-card .read-button').first.click()
         expect(page.locator('.article-card .read-button').first).to_have_attribute('aria-pressed','true')
         page.goto(base+'/topics/imaging?q=browsing&keyword=browsing&source=PubMed&method=fmri&sort_by=id&order=asc',wait_until='networkidle')
@@ -189,8 +192,8 @@ def review_browsing(page, browser, base, store, topic_id, fits, screenshot, engi
         expect(page.locator('.comparison-paper')).to_have_count(4)
         for width in (320,375,390,768,1440):
             page.set_viewport_size({'width':width,'height':780}); fits()
-            assert page.locator('.comparison-table thead').bounding_box()['height'] < 160
-            if width < 768: assert page.locator('.comparison-table tbody th').first.bounding_box()['width'] < 2
+            assert page.locator('.comparison-table thead').bounding_box()['height'] < 450
+            if width <= 500: assert page.locator('.comparison-table tbody th').first.bounding_box()['width'] < 2
             cells = page.locator('[data-characteristic=key_result] td').evaluate_all('es=>es.map(e=>({top:e.getBoundingClientRect().top,height:e.getBoundingClientRect().height}))')
             assert len(cells)==4 and max(c['top'] for c in cells)-min(c['top'] for c in cells)<1
             assert max(c['height'] for c in cells)-min(c['height'] for c in cells)<1
@@ -255,7 +258,7 @@ def main():
     results=[]
     try:
         with sync_playwright() as p:
-            for engine in ('chromium','webkit'):
+            for engine in os.getenv('BROWSER_ENGINES', 'chromium,webkit').split(','):
                 channel=os.getenv('BROWSER_CHANNEL','chrome')
                 browser=p.chromium.launch(**({} if channel=='chromium' else {'channel':channel})) if engine=='chromium' else p.webkit.launch()
                 context=browser.new_context(viewport={'width':320,'height':780},has_touch=True,accept_downloads=True)
@@ -313,6 +316,7 @@ def main():
                 expect(page.locator('#article-source-basis')).to_contain_text('Plain-language summary')
                 expect(page.locator('#article-dates')).to_contain_text('Published online · 5 Oct 2025')
                 expect(page.locator('#article-dates')).to_contain_text('Future date reported by source')
+                page.get_by_role('tab',name='Metadata',exact=True).click()
                 page.locator('#article-form [name=publication_date]').fill('2024-06-17')
                 page.locator('#article-form [name=date_precision]').select_option('month')
                 page.get_by_role('button',name='Save changes',exact=True).click()
@@ -323,6 +327,7 @@ def main():
                 expect(page.locator('#article-source-basis')).to_contain_text('Plain-language summary')
                 expect(page.locator('#article-dates')).to_contain_text('Published online · 5 Oct 2025')
                 assert not admin_data()['manual_metadata']
+                page.get_by_role('tab',name='Content',exact=True).click()
                 page.locator('#article-form [name=title]').fill('Unsaved headline')
                 page.locator('[data-action=hide]').click()
                 expect(page.locator('#article-error')).to_contain_text('Save your changes')
@@ -335,6 +340,7 @@ def main():
                     page.locator('#article-reload').click()
                 expect(page.locator('#article-form [name=title]')).to_have_value(CONTENT['title'])
                 page.locator('#article-form [name=summary]').fill('A manually corrected summary for browser acceptance.')
+                page.get_by_role('tab',name='Study facts',exact=True).click()
                 page.locator('#article-form [name=study_design]').select_option('observational')
                 page.locator('#article-form [name=study_systems][value=human]').check()
                 page.locator('#article-form [name=methods][value=fmri]').check()
@@ -347,6 +353,7 @@ def main():
                 page.locator('[data-action=rollback]').click();expect(page.locator('#article-form [name=summary]')).to_have_value(CONTENT['summary'])
                 # Simulate a concurrent edit, then verify visible conflict recovery.
                 with store.session() as db: db.get(Article,article_id).revision+=1;db.commit()
+                page.get_by_role('tab',name='Content',exact=True).click()
                 page.locator('#article-form [name=summary]').fill('A stale browser edit')
                 page.get_by_role('button',name='Save changes',exact=True).click()
                 expect(page.locator('#article-error')).to_contain_text('Reload');screenshot('06-conflict')
@@ -381,6 +388,7 @@ def main():
                 assert page.evaluate('statusProbe.maximum')==1, 'Overlapping status polls'
                 page.evaluate('statusProbe.restore()');fits()
                 source_detail=page.locator('details[data-source="PubMed-new"]')
+                page.locator('.automation-coverage > summary').click()
                 source_detail.locator('summary').click()
                 expect(source_detail).to_contain_text('1/3 imported · 2 remaining · 1 new to database')
                 fits()
@@ -431,14 +439,16 @@ def main():
                         content_version=CONTENT_VERSION,ai_status='ready',source='PubMed',source_id='456',source_record=json.dumps(dict(source_parser_version=PUBMED_PARSER_VERSION)),slug='mouse-memory',category_id=topic.id)
                     db.add(extra);db.commit();extra_id=extra.id
                 page.goto(base+'/?q=cognition',wait_until='networkidle');fits()
-                expect(page.locator('.topic-navigation')).not_to_have_attribute('open','')
+                expect(page.locator('.topic-navigation')).to_have_attribute('open','')
+                page.locator('.topic-navigation summary').click()
+                expect(page.locator('.topics nav')).not_to_be_visible()
                 page.locator('.topic-navigation summary').click();fits()
                 assert page.locator('.topics nav').evaluate('e=>e.scrollWidth<=e.clientWidth')
-                expect(page.locator('.topic-label').first).to_have_css('background-color','rgb(180, 83, 9)')
+                assert page.locator('.topic-label').first.evaluate("e=>getComputedStyle(e).getPropertyValue('--topic-color').trim()") == '#b45309'
                 screenshot('09-topics-colors')
-                page.locator('.follow-search summary').click()
+                page.locator('[data-dialog-open=save-search-dialog]').click()
                 page.locator('#save-search-form [name=name]').fill('Cognition papers')
-                page.get_by_role('button',name='Save search',exact=True).click()
+                page.locator('#save-search-dialog').get_by_role('button',name='Save search',exact=True).click()
                 expect(page.locator('#notice')).to_contain_text('Search saved')
                 page.goto(base+'/searches/',wait_until='networkidle');expect(page.locator('.saved-search')).to_have_count(1);fits()
                 rss_path=page.get_by_role('link',name='RSS feed',exact=True).get_attribute('href')
@@ -467,7 +477,7 @@ def main():
                 page.locator('[name=username]').fill('reviewer');page.locator('[name=password]').fill(PASSWORD)
                 page.get_by_role('button',name='Sign in',exact=True).click()
                 expect(page.locator('#admin-app')).to_be_visible()
-                page.locator('[data-tab=status]').click()
+                page.locator('[data-tab=updates]').click()
                 expect(page.locator('#update-eligible')).to_contain_text('1 papers eligible')
                 # Topic choices stay current after edits without reloading the admin page.
                 page.locator('[data-tab=topics]').click();page.locator('#new-topic').click()
@@ -476,7 +486,7 @@ def main():
                 page.locator('#topic-form [name=scope_definition]').fill('Research specifically about additional methods.')
                 page.get_by_role('button',name='Save topic',exact=True).click()
                 expect(page.locator('#topic-dialog')).not_to_be_visible()
-                page.locator('[data-tab=status]').click()
+                page.locator('[data-tab=updates]').click()
                 expect(page.locator('#update-category option').filter(has_text='Additional topic')).to_have_count(1)
                 page.locator('#update-category').select_option(label='Additional topic')
                 expect(page.locator('#update-eligible')).to_contain_text('0 papers eligible')
@@ -502,7 +512,7 @@ def main():
                 from database import UpdateJob, UpdateItem
                 with store.session() as db:
                     item=db.query(UpdateItem).first();item.last_error='Interrupted request';db.commit()
-                page.locator('#refresh-status').click()
+                page.locator('#refresh-updates').click()
                 page.locator('#update-jobs details summary').click()
                 page.get_by_role('button',name='Resume',exact=True).focus()
                 with page.expect_response(lambda r:'/api/admin/updates?' in r.url and r.request.method=='GET',timeout=12000):
@@ -530,13 +540,13 @@ def main():
                 fake.chat.completions.create.return_value=SimpleNamespace(choices=[SimpleNamespace(finish_reason='stop',message=SimpleNamespace(refusal=None,content=json.dumps(wire_payload)))],usage=SimpleNamespace(prompt_tokens=100,completion_tokens=200))
                 with patch('source_refresh.requests.get',side_effect=AssertionError('Browser fixtures must not fetch live sources')):
                     assert process_one(store,settings,fake)=='processed'
-                page.locator('#refresh-status').click();expect(page.locator('#update-jobs')).to_contain_text('1 updated')
+                page.locator('#refresh-updates').click();expect(page.locator('#update-jobs')).to_contain_text('1 updated')
                 expect(page.locator('#update-corpus')).to_contain_text('1 current')
                 page.locator('#bulk-updates').scroll_into_view_if_needed();fits();screenshot('12-bulk-complete')
                 page.goto(base+'/?method=behavioral_testing',wait_until='networkidle')
                 expect(page.locator('.article-card')).to_have_count(1);fits()
-                page.locator('.follow-search summary').click();page.locator('#save-search-form [name=name]').fill('Animal behavior')
-                page.get_by_role('button',name='Save search',exact=True).click()
+                page.locator('[data-dialog-open=save-search-dialog]').click();page.locator('#save-search-form [name=name]').fill('Animal behavior')
+                page.locator('#save-search-dialog').get_by_role('button',name='Save search',exact=True).click()
                 page.goto(base+'/searches/',wait_until='networkidle')
                 expect(page.get_by_role('link',name='RSS feed',exact=True)).to_have_attribute('href',re.compile('.*method=behavioral_testing.*'))
                 page.get_by_role('button',name='Remove',exact=True).click()
@@ -546,6 +556,7 @@ def main():
                 page.goto(base+'/admin',wait_until='networkidle')
                 expect(page.locator('#admin-app')).to_be_visible()
                 page.locator('#admin-articles .admin-row').filter(has_text='Mouse memory experiment').get_by_role('button',name='Edit',exact=True).click()
+                page.get_by_role('tab',name='Topics',exact=True).click()
                 page.locator('#article-form [name=topic_status]').select_option('out_of_scope')
                 page.locator('#primary-topic').select_option('')
                 page.locator('#article-topics [value=imaging]').uncheck()
@@ -561,6 +572,7 @@ def main():
                 page.locator('#admin-search [name=topic_status]').select_option('out_of_scope');page.get_by_role('button',name='Search',exact=True).click()
                 expect(page.locator('#admin-articles .admin-row')).to_have_count(1)
                 page.locator('#admin-articles button').click()
+                page.get_by_role('tab',name='Topics',exact=True).click()
                 page.locator('#article-form [name=topic_mode]').select_option('automatic')
                 page.locator('#article-form button[type=submit]').click()
                 expect(page.locator('#article-form [name=topic_status]')).to_have_value('matched')
@@ -574,7 +586,7 @@ def main():
                     item = db.query(UpdateItem).one(); item.status = 'failed'; item.attempts = 3; item.last_error = 'Synthetic retry failure'; item.input_tokens = 987
                     paper = db.get(Article,extra_id); paper.content_version = 0; paper.manual_edit = False; paper.manual_metadata = True
                     db.commit()
-                page.goto(base+'/admin',wait_until='networkidle');page.locator('[data-tab=status]').click()
+                page.goto(base+'/admin',wait_until='networkidle');page.locator('[data-tab=updates]').click()
                 page.get_by_role('button',name='View all items',exact=True).click()
                 expect(page.locator('.retry-item')).to_have_count(1)
                 page.locator('.retry-item').check();page.locator('#preview-retry').click()

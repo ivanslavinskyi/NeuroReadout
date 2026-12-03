@@ -31,7 +31,7 @@ def test_exclusion_is_consistent_and_reversible(published_article, client, admin
     assert 'An imaging association' not in client.get(f'/compare/?ids={article}').text
     detail=client.get(f'/api/articles/{article}').json()
     page=client.get(detail['path']).text
-    assert 'noindex' in page and 'outside the current research collection' in page
+    assert 'noindex' in page and 'outside the current research catalogue' in page
     settings=replace(Settings.from_env(),sitemap_dir=tmp_path/'maps')
     build_sitemaps(store,settings)
     assert all(detail['path'] not in p.read_text() for p in settings.sitemap_dir.glob('*.xml'))

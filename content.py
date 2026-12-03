@@ -196,9 +196,9 @@ def public_article(article):
     collection_notice = '' if in_collection else (
         'This record is hidden from public pages.' if article.is_hidden else
         'This record redirects to its canonical source record.' if article.duplicate_of else
-        'Another source version represents this work in the research collection. This record and its citation are preserved.'
+        'Another source version represents this work in the research catalogue. This record and its citation are preserved.'
         if article.content_version >= CONTENT_VERSION and data['topic_status'] == 'matched' else
-        'This paper is outside the current research collection or has not yet received a conclusive topic assessment. Its original link and citation remain available.')
+        'This paper is outside the current research catalogue or has not yet received a conclusive topic assessment. Its original link and citation remain available.')
     source_record = json.loads(article.source_record) if article.source_record else {}
     return dict(id=article.id, original_title=article.title, authors=article.authors,
                 discovered_at=article.discovered_at.isoformat()+'Z' if article.discovered_at else None,

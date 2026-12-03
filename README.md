@@ -10,18 +10,22 @@ NeuroReadout is the new name of the application previously called NeuroSummarize
 
 ## What is included
 
+The **Forest & Paper** interface uses locally bundled Manrope fonts, the approved brain/dendrite mark, light/dark themes and responsive layouts. The production UI remains server-rendered Jinja with vanilla JavaScript; the design atlas under ignored `design/` is a separate reference and is not a runtime dependency. Article editing groups the original fields into Content, Study facts, Topics, Metadata and SEO tabs, preserving validation and revision protection. See [asset provenance](static/ASSETS.md) and [design verification](design-qa.md).
+
 - Server-rendered research feed, topic pages and permanent article URLs.
+- Homepage arrival counts for Today, Last 7 days and Last 30 days, based on first addition to the catalogue in UTC rather than publication or regeneration dates.
 - A single strict JSON response for the headline, summary, SEO title, description, keywords, study design and reported limitations.
 - Source-derived bibliography, original scientific titles, canonical/OG metadata and safe JSON-LD.
 - Mobile layouts, full-text search, removable active filters, stable pagination and dark mode. A browser-local switch offers cards or a compact list with expandable summaries.
-- Browser-local reading lists with explicit read marks, collections and private notes; validated JSON backup/import for browser or domain transfers.
+- A browser-local Library with independent read history, direct collection assignment, private notes, guarded Undo, filtered RIS export and validated JSON backup/recovery for browser or domain transfers.
 - Editable saved searches retaining filters and sort order, filtered RSS, and a row-aligned comparison table for two to four public papers.
 - Structured research facts from the same JSON response, read markers, citations, RIS/BibTeX and filtered CSV/JSON export.
 - Topic colors controlled in administration, with automatic label text contrast and mobile topic navigation without horizontal scrolling.
 - Controlled research tags and outcome/follow-up fields from the same model response.
 - Durable bulk updates with exact selection previews, progress, pause/resume/cancel and content-version tracking; selected failures can be retried as a new job with the original history preserved. A separate worker is started explicitly.
-- Three admin sections: Articles, Topics and Status. Identifier search, combined publication/protection filters, paginated job diagnostics, optional edits, regeneration, one-version rollback and reversible hiding.
-- Revision checks protect article and topic edits from stale tabs.
+- Five admin sections: Articles, Topics, Pages, Status and Archive updates. Identifier search, combined publication/protection filters, paginated job diagnostics, optional edits, regeneration, one-version rollback and reversible hiding.
+- Page management with a locally bundled Tiptap editor, separate drafts and published versions, preview, revision history, reversible trash, navigation settings and image uploads.
+- Revision checks protect article, topic and page edits from stale tabs.
 - Daily arrivals, finite initial catch-up, weekly source updates, frozen PubMed ID lists and a locked publishing tick with bounded parallelism.
 - Admin spending controls: new-paper priority, separate daily allowance for existing summaries, persistent pause and request counters.
 - Exact DOI links across sources, retained preprint/journal versions and one public representative for unambiguous DOI links; conflicting source metadata is kept separate.
@@ -62,7 +66,7 @@ python init_db.py --admin
 python sitemap.py
 ```
 
-The current SQLite schema is **9**. Deploy backend and static files together, stop web/worker processes, take a consistent backup, and run `python init_db.py` before restarting an existing installation. This migration adds topic revisions and query indexes; it preserves article content and schema-8 discovery progress. See [the implementation notes](docs/AUDIT_IMPLEMENTATION.md).
+The current SQLite schema is **10**. Deploy backend and static files together, stop web/worker processes, take a consistent backup, and run `python init_db.py` before restarting an existing installation. This migration adds page drafts, publication snapshots, history, URL aliases and arrival indexes; it imports the five existing information pages without changing their approved copy. It preserves articles, credentials and discovery progress. Back up the `page-media/` directory beside the database together with the SQLite snapshot. See [page management](docs/STATIC_PAGES.md) and [operations](docs/OPERATIONS.md).
 
 The destination must not already exist. `--admin` resets the configured user's password and revokes sessions; ordinary `python init_db.py` only migrates the schema.
 
@@ -87,6 +91,7 @@ Initial routine limits: 200 model requests per UTC day, at most 10 for existing 
 - [Source abstracts, plain-language summaries and input provenance](docs/SOURCE_INPUTS.md)
 - [Installation, scheduling, backups and incident runbook](docs/OPERATIONS.md)
 - [Public/admin API reference](docs/API.md)
+- [Page editor, publishing and arrival counts](docs/STATIC_PAGES.md)
 - [Publication dates and metadata-only repairs](docs/PUBLICATION_DATES.md)
 - [Saved searches, RSS, comparison and source queries](docs/RESEARCH_TOOLS.md)
 - [Content contracts and durable updates](docs/BULK_UPDATES.md)
@@ -104,12 +109,15 @@ Project documentation is maintained in English. Local Russian planning/audit not
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 python -m pip check
+node --test tests/workspace.test.cjs tests/library_actions.test.cjs
 ```
 
 Tests use temporary databases and mocked model/source responses, without spending API credits. For browser verification, start the local server, then run `python tools/ui_smoke.py`. It uses installed Chrome by default; alternatively install Chromium with `python -m playwright install chromium` and pass `--channel chromium`. For the complete isolated admin/mobile acceptance flow, install Chromium and WebKit and run `python tools/review_browser.py` (set `BROWSER_CHANNEL=chromium` if using bundled Chromium instead of installed Chrome). This harness starts its own fixture server, uses synthetic credentials and mocks paid generation. Screenshots remain under ignored `test-results/`.
 
+For the personal-library acceptance flow, run `python tools/review_library.py`. It starts a disposable catalogue and isolated headless browser, blocks external requests, and covers read history, collections, notes, filtered export, Undo, migration and recovery. It uses installed Chrome by default. The broad harness can run only installed Chrome with `BROWSER_ENGINES=chromium BROWSER_CHANNEL=chrome`; the default still checks Chromium and WebKit. Node.js is required for the workspace/action contract tests above.
+
 ## Scope
 
-The application helps discover papers; it is not a systematic-review search engine or a source of clinical recommendations. Summaries use available source text (usually an abstract, sometimes a labelled alternative) and can be wrong. Reading lists are local to one browser, not user accounts. Source collection is bounded, and source corrections/retractions are reflected when those records are fetched again. No deployment, public upload or scheduled paid generation is performed by a local setup.
+The application helps discover papers; it is not a systematic-review search engine or a source of clinical recommendations. Summaries use available source text (usually an abstract, sometimes a labelled alternative) and can be wrong. Libraries are local to one browser, not user accounts. Save keeps paper identity and personal organization, not an offline copy of the publication. Source collection is bounded, and source corrections/retractions are reflected when those records are fetched again. No deployment, public upload or scheduled paid generation is performed by a local setup.
 
 Topic relevance, editable scope, source queries and migration: [Topic relevance](docs/TOPIC_RELEVANCE.md).

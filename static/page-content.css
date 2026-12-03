@@ -1,0 +1,40 @@
+/* Shared, server-rendered document formatting; no editor runtime on public pages. */
+.cms-content { min-width:0; overflow-wrap:anywhere; display:flow-root; }
+.cms-content > h1 + p { font-size:18px; line-height:1.8; }
+.cms-content h2 { margin-top:32px; }
+.cms-content h3 { margin-top:24px; }
+.cms-content ul,.cms-content ol { padding-left:25px; }
+.cms-content li { padding-left:4px; margin:6px 0; }
+.cms-content li p { margin:0; }
+.cms-content blockquote { margin:24px 0; padding:8px 20px; border-left:3px solid var(--accent); color:var(--muted); }
+.cms-content blockquote p:last-child { margin-bottom:0; }
+.cms-content pre { white-space:pre-wrap; background:var(--soft); border:1px solid var(--border); padding:18px; border-radius:8px; overflow:auto; }
+.cms-content code { font-size:.9em; background:var(--soft); padding:2px 4px; border-radius:3px; }
+.cms-content pre code { padding:0; }
+.cms-content hr { margin:28px 0; border:0; border-top:1px solid var(--border); }
+.cms-content img { display:block; max-width:100%; height:auto; border-radius:8px; margin:22px 0; }
+.cms-content img[data-align=left] { float:left; max-width:40%; margin:4px 24px 12px 0; }
+.cms-content img[data-align=left]:not([width]) { width:128px; }
+.cms-content img[data-align=left] + h3 { margin-top:0; }
+.cms-content h2,.cms-content hr,.cms-content table { clear:both; }
+.cms-content table { display:block; overflow-x:auto; max-width:100%; border-collapse:collapse; margin:24px 0; font-size:13px; }
+.cms-content th,.cms-content td { min-width:100px; border:1px solid var(--border); padding:12px; text-align:left; vertical-align:top; }
+.cms-content th { background:var(--soft); }
+.cms-content td p,.cms-content th p { margin:0; }
+.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"]) {
+  display:inline-flex; align-items:center; gap:5px; vertical-align:baseline;
+}
+.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"])::before,
+.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"])::after {
+  content:""; display:inline-block; flex:none; background:currentColor;
+  width:16px; height:16px; mask:var(--profile-link-icon) center / contain no-repeat;
+}
+.cms-content a[href^="https://github.com/"] { --profile-link-icon:url('/static/icons/github.svg'); }
+.cms-content a:is([href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"]) { --profile-link-icon:url('/static/icons/linkedin.svg'); }
+.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"])::after {
+  width:12px; height:12px; mask-image:url('/static/icons/external.svg');
+}
+@media(max-width:500px) {
+  .cms-content > h1 + p { font-size:16px; }
+  .cms-content img[data-align=left],.cms-content img[data-align=left]:not([width]) { float:none; width:96px; max-width:100%; margin:18px 0; }
+}

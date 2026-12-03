@@ -1,28 +1,19 @@
 {% extends 'base.html' %}
 {% block content %}
 <section class="research-tools">
-<h1>Compare research</h1>
-<p>Select two to four papers from the feed or reading list. Compare what the available source text reports, then consult the originals.</p>
-<p class="small muted">Different populations, designs and outcomes may not be directly comparable. This view does not pool results or rank evidence.</p>
+<section class="hero"><h1>Compare papers</h1><p>Study details from two to four papers, shown side by side.</p></section>
+<p class="info-note">Different populations, designs and outcomes may not be directly comparable. This view does not pool results or rank evidence.</p>
 <div class="detail-actions"><a href="/" class="button secondary">Choose papers</a><button type="button" id="clear-comparison" class="secondary">Clear selection</button></div>
 {% if unavailable %}<p role="status">{{ unavailable }} selected paper(s) are unavailable.</p><div class="detail-actions">{% for id in unavailable_ids %}<button type="button" class="compare-button secondary" data-id="{{ id }}" data-unavailable="true" aria-pressed="true">Remove unavailable paper #{{ id }}</button>{% endfor %}</div>{% endif %}
-{% if papers|length < 2 %}<p>Select at least two available papers for a comparison.</p>{% endif %}
+{% if papers|length < 2 %}<div class="empty-state"><img class="icon large-icon" src="/static/icons/compare.svg" alt=""><h2>Select at least two papers</h2><p>Use Compare on a paper to add it here. You can select up to four.</p><a class="button" href="/">Choose papers</a></div>{% endif %}
 <div class="comparison-grid">
-<div class="comparison-overview">
-{% for a in papers %}<article class="panel comparison-paper" id="comparison-paper-{{ a.id }}">
-<p class="eyebrow">Paper {{ loop.index }}</p><span class="topic-label topic-{{ a.category_id }}">{{ a.category_name }}</span>
-<h2><a href="{{ a.path }}">{{ a.title }}</a></h2><p class="small muted">{{ a.source }} · {{ a.date_label }}</p>
-{% if a.source_text_notice %}<p class="small muted">{{ a.source_text_notice }}</p>{% endif %}
-{% if a.source_status %}<p class="source-alert">Source status: {{ a.source_status }}</p>{% endif %}
-<div class="detail-actions"><button type="button" class="compare-button secondary" data-id="{{ a.id }}" aria-pressed="true">Remove from comparison</button>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Original source ↗</a>{% endif %}</div>
-</article>{% endfor %}</div>
 {% if papers %}
 <h2 id="comparison-facts-heading">Study characteristics</h2>
-<p id="comparison-scroll-hint" class="small muted">Each row shows the same characteristic across papers. Scroll the table or focus it and use arrow keys. Column headings link to the full paper details above.</p>
+<p id="comparison-scroll-hint" class="small muted">Scroll the table or focus it and use arrow keys. Select a paper title to open its record.</p>
 <div class="comparison-scroll" role="region" aria-labelledby="comparison-facts-heading" aria-describedby="comparison-scroll-hint" tabindex="0">
 <table class="comparison-table" data-papers="{{ papers|length }}">
 <caption class="sr-only">Stored research characteristics for the selected papers</caption>
-<thead><tr><th scope="col"><span class="fact-heading-text">Characteristic</span></th>{% for a in papers %}<th scope="col" id="comparison-column-{{ a.id }}"><a href="#comparison-paper-{{ a.id }}" title="{{ a.title }}">Paper {{ loop.index }}: {{ a.title }}</a></th>{% endfor %}</tr></thead>
+<thead><tr><th scope="col"><span class="fact-heading-text">Characteristic</span></th>{% for a in papers %}<th scope="col" id="comparison-column-{{ a.id }}"><div class="comparison-paper" id="comparison-paper-{{ a.id }}"><p class="eyebrow">PAPER {{ loop.index }}</p><span class="topic-label topic-{{ a.category_id }}">{{ a.category_name }}</span><a href="{{ a.path }}" title="{{ a.title }}">{{ a.title }}</a><p class="small muted">{{ a.source }} · {{ a.date_label }}</p>{% if a.source_text_notice %}<p class="small muted">{{ a.source_text_notice }}</p>{% endif %}{% if a.source_status %}<p class="source-alert">Source status: {{ a.source_status }}</p>{% endif %}<button type="button" class="compare-button text-button" data-id="{{ a.id }}" aria-pressed="true">Remove from comparison</button>{% if a.url %}<a class="small source-link" href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Original source <img class="icon" src="/static/icons/external.svg" alt=""></a>{% endif %}</div></th>{% endfor %}</tr></thead>
 <tbody>
 {% for key, label in [('research_question','Research question'),('study_type','Reported study design'),('population','Population / model'),('sample_size','Sample size'),('comparator','Comparator'),('key_result','Main result'),('primary_outcome','Primary outcome'),('follow_up','Follow-up'),('limitations','Reported limitations')] %}
 <tr data-characteristic="{{ key }}"><th scope="row" id="comparison-row-{{ key }}"><span class="fact-heading-text">{{ label }}</span></th>{% for a in papers %}<td headers="comparison-column-{{ a.id }} comparison-row-{{ key }}"><span class="mobile-fact-label" aria-hidden="true">{{ label }}</span>{{ a[key] or 'Not available in this summary' }}</td>{% endfor %}</tr>

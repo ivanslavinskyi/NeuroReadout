@@ -24,7 +24,10 @@
   function renderSearches() {
     const root = $('#saved-searches'); if (!root) return;
     root.replaceChildren(); const rows = searches();
-    if (!rows.length) root.append(node('p', 'No saved searches yet. Use “Save this search” on the research feed.'));
+    if (!rows.length) {
+      const empty = node('div', null, 'empty-state'); empty.append(node('h2', 'No saved searches'), node('p', 'Run a search, then select “Save search”.'));
+      const explore = link('Search papers', '/'); explore.className = 'button'; empty.append(explore); root.append(empty);
+    }
     rows.forEach((saved, index) => {
       const card = node('section', null, 'panel saved-search'), suffix = saved.query ? '?' + saved.query : '';
       card.append(node('h2', saved.name));
@@ -78,7 +81,7 @@
     if (index < 0 && rows.length >= 50) { notice('You have 50 saved searches. Remove one before adding another.'); return; }
     const saved = { name: name.slice(0,100), query: value };
     if (index >= 0) rows[index] = saved; else rows.push(saved);
-    if (write(searchKey, rows)) notice(index >= 0 ? 'Saved search updated.' : 'Search saved. Open Saved searches to find it.');
+    if (write(searchKey, rows)) { event.target.closest('dialog')?.close(); notice(index >= 0 ? 'Saved search updated.' : 'Search saved. Open Saved searches to find it.'); }
   });
   const validIds = values => [...new Set(values.filter(id => typeof id === 'string' && /^[1-9]\d{0,9}$/.test(id)))].slice(0,4);
   const selection = () => validIds(read(compareKey));
@@ -135,12 +138,13 @@
     }
   });
   window.addEventListener('pageshow', () => applyView(savedView()));
+  document.addEventListener('neuro:feed-appended', () => applyView(feed?.dataset.view || savedView()));
   window.addEventListener('storage', event => { if (event.key === viewKey || event.key === null) applyView(savedView()); });
   applyView(savedView());
   const topics = $('.topic-navigation');
   if (topics) {
     const mobile = matchMedia('(max-width: 960px)');
-    const adapt = () => { topics.open = !mobile.matches; };
+    const adapt = () => { topics.open = true; };
     adapt(); mobile.addEventListener('change', adapt);
   }
   document.addEventListener('neuro:cards', syncComparison);

@@ -6,7 +6,7 @@ The machine-readable schema is available at `/openapi.json`. Interactive Swagger
 
 | Method and path | Behavior |
 |---|---|
-| `GET /` | Server-rendered searchable feed |
+| `GET /` | Server-rendered searchable feed with global UTC arrival counts for today, last 7 and last 30 calendar days |
 | `GET /topics/{slug}` | Server-rendered topic feed |
 | `GET /articles/{id}-{slug}` | Article with metadata and source links; wrong slug → 301 |
 | `GET /articles/{id}` | Redirect to canonical article URL |
@@ -14,19 +14,23 @@ The machine-readable schema is available at `/openapi.json`. Interactive Swagger
 | `GET /compare/?ids=1,2` | Up to four unique visible papers; missing records omitted, noindex |
 | `GET /rss.xml` | RSS 2.0 using q/keyword/category_id/source and controlled research filters; at most 50 ready-summary records, newest added first |
 | `GET /topic-colors.css` | Validated category colors and contrasting text, noindex |
-| `GET /library/` | Browser-local reading list, noindex |
-| `GET /about/`, `/methodology/`, `/contact/`, `/privacy/`, `/terms/` | Information pages |
+| `GET /library/` | Browser-local Library; `?view=read` opens explicit read history. Saved views support browser-side `collection` and `status=read|unread` filters; noindex |
+| `GET /{slug}/` | Published CMS page; its old published slug redirects with 301; draft/trashed pages return 404. Five information pages are seeded during migration |
+| `GET /sitemap-pages.xml` | Dynamic sitemap of published CMS pages; included in the generated sitemap index |
+| `GET /page-media/{filename}` | Uploaded image, public only when referenced by a published page; otherwise requires an admin session and returns 404 to anonymous visitors |
 | `GET /health` | Database schema readiness and application version |
 | `GET /api/articles` | `{total, offset, limit, results}` |
 | `GET /api/articles/{id}` | One visible article with plain citation |
-| `GET /api/articles/count-today` | Number of visible canonical records added today |
+| `GET /api/articles/count-today` | `{count}` of visible catalogue records first added today in UTC; legacy records fall back to stored addition date |
 | `GET /api/categories` | Topics and visible canonical record counts |
 | `GET /api/articles/{id}/citation?format=ris` | RIS, `bibtex`, or `text` attachment |
 | `GET /api/export/csv`, `/api/export/json` | Filtered export, at most 1,000 rows from offset |
 | `GET /api/export/weekly-pdf` | 410; unsafe legacy PDF renderer retired |
 | `GET /robots.txt`, `/sitemap.xml` | Crawl guidance and prebuilt sitemap index |
 
-Feed/API/export filters: `q` (up to 200 characters), `keyword` (up to 100), `category_id`, `source` (`PubMed`/`arXiv`/empty), `order` (`asc`/`desc`), `sort_by` (`date`/`id`), controlled `study_design`, `study_system`, `method`, `condition` (IDs from `taxonomy.py`, empty means unrestricted), `offset` (0–1,000,000), `limit` (1–100; default 20). Export uses the same filters and offset but its own 1,000-row cap, returned in `X-Export-Limit`.
+Feed/API/export filters: `q` (up to 200 characters), `keyword` (up to 100), `category_id`, `source` (`PubMed`/`arXiv`/empty), `order` (`asc`/`desc`), `sort_by` (`date`/`id`), controlled `study_design`, `study_system`, `method`, `condition` (IDs from `taxonomy.py`, empty means unrestricted), `offset` (0–1,000,000), `limit` (1–250; default 20). Export uses the same filters and offset but its own 1,000-row cap, returned in `X-Export-Limit`.
+
+HTML feeds use the browser's `neuro-page-size` cookie (an integer from 1 to 250) only when the URL has no explicit `limit`. Invalid preference values are ignored. The page-size control starts at the first result and retains applied filters, sort order and the current topic route. Pagination and filter-removal links include the effective limit explicitly, so following them does not reinterpret the page size. API and RSS requests do not use this browser preference; the article API defaults to 20 and RSS keeps its fixed 50-record maximum. Load more requests the next ordinary HTML page and appends its cards; ordinary previous/next links remain available.
 
 Article JSON exposes generated `title`, `summary`, `seo_title`, `seo_description`, `keywords`, nullable `study_type`/`limitations` and `research_question`/`population`/`sample_size`/`comparator`/`key_result`, plus nullable `primary_outcome`/`follow_up`, controlled `study_design`/`study_systems`/`methods`/`conditions`, application-assigned `content_version`, display `facet_labels`, `original_title`, source-derived `source_types` (possibly empty), source bibliography, category, local `path`, safe source `url`, `date_label` and `is_legacy`. Raw abstracts and internal generation/error state are not public API fields. Dates may be null; use `date_label` for precision-aware display. `publication_date` is an eligible publication anchor, accompanied by `date_precision` and `publication_date_kind`; `display_date`/`display_date_kind` describe a separately labelled fallback. `date_details` preserves date meanings and `exact_publication_date` is null unless a nonfuture exact publication day is known. The admin API retains the stored date/precision in its editable fields and accepts optional `date_precision` (`day`, `month`, `year`). See [Publication dates](PUBLICATION_DATES.md).
 
@@ -73,7 +77,36 @@ Durable jobs permit one queued/running/waiting/paused job at a time (409 otherwi
 
 Job responses include the fixed selection's `filters` (topic ID, source and topic-policy hash), target contract/prompt and model. Resume rejects a changed contract, prompt, model or topic policy with 409; cancel the remainder and create a new job with the current configuration.
 
-Errors: 401 for expired/missing sessions; 403 for CSRF/origin; 404 for unavailable records; 409 for stale revisions/duplicate slugs/inapplicable actions/busy worker; 413 for bodies over 128 KiB; 422 for invalid payloads; 429 for rate limits. Admin responses are `Cache-Control: no-store` and noindex.
+Errors: 401 for expired/missing sessions; 403 for CSRF/origin; 404 for unavailable records; 409 for stale revisions/duplicate slugs/inapplicable actions/busy worker; 413 for bodies over 128 KiB (5 MiB for the page-image upload route); 422 for invalid payloads; 429 for rate limits. Admin responses are `Cache-Control: no-store` and noindex.
+
+## Page management
+
+All `/api/admin/pages` endpoints require the existing admin session. Mutations, including preview and media upload, require the same origin and `X-CSRF-Token`. Page operations do not call the model or start a worker.
+
+| Method and path | Payload/result |
+| --- | --- |
+| `GET /api/admin/pages?q=&status=all&offset=0` | `{results,total,offset,limit}`; 30 per page, newest updated first. Status is `all`, `draft`, `published` or `trash`; `all` excludes trash. Search matches draft title or slug |
+| `POST /api/admin/pages` | Draft fields below; 201 returns the new draft page |
+| `GET /api/admin/pages/{id}` | Full page object with draft and published snapshot |
+| `PUT /api/admin/pages/{id}` | Full draft fields plus required `revision`; saves draft only |
+| `POST /api/admin/pages/preview` | Draft fields; returns `{html}` containing the escaped title and safely rendered document; does not save |
+| `POST /api/admin/pages/{id}/publish` | `{revision}`; publishes the saved draft |
+| `POST /api/admin/pages/{id}/unpublish` | `{revision}`; removes the live snapshot, retaining draft/history |
+| `POST /api/admin/pages/{id}/trash` | `{revision}`; removes publication and moves the page to trash |
+| `POST /api/admin/pages/{id}/restore` | `{revision}`; restores a trashed page as a draft |
+| `GET /api/admin/pages/{id}/history?offset=0` | `{results,total,offset,limit}`; 50 entries newest first. Entries contain `id`, `action`, `title`, `created_at` |
+| `POST /api/admin/pages/{id}/history/{history_id}/restore` | `{revision}`; restores that page's historical content into its current draft |
+| `POST /api/admin/pages/media` | Raw image bytes, not multipart/JSON; `Content-Type: image/png`, `image/jpeg` or `image/webp`; returns `{url,width,height}` |
+
+Draft fields: `title` (1–160 characters, not blank), `slug` (1–80 lowercase letters/digits with separating hyphens), `description` (0–320 characters), `document` (rich JSON), `nav_label` (0–80 characters), `nav_order` (integer -1000–1000), `show_in_footer` (boolean). Unknown fields are rejected. An empty navigation label falls back to the title. The SEO title uses the page title and site name. Saving requires the full draft, not a partial patch.
+
+A page response contains `id`, `revision`, `draft`, `published` (snapshot or null), `status` (`draft`, `published`, `trash`), `has_unpublished_changes`, `created_at`, `updated_at` and `published_at`. Draft saves never alter live content, navigation, metadata or URL. Publish requires text or an image. Slug conflicts include application routes and other pages' draft, published and historical paths. Stale revisions and URL conflicts return 409. Renaming a published page creates a 301 alias; aliases do not expose unpublished or trashed content.
+
+The document schema accepts the locally bundled editor's restricted Tiptap node/mark set. Both input and normalized document are limited to 100 KiB, with 3,000 nodes, depth 16 and 80,000 text characters. Arbitrary HTML, unknown attributes and unsafe link schemes are rejected with 422. Image nodes accept only generated `/page-media/<32-hex-id>.png|jpg|webp` paths. See [Page management](STATIC_PAGES.md) for node types and editing behavior.
+
+Image inputs are limited to 5 MiB, 20 megapixels and 10,000 pixels per side. The MIME type must match the decoded single-frame image. Images are re-encoded without metadata; output above 10 MiB is rejected. Draft images require an administrator to read them, and page trash does not delete their stored files.
+
+Homepage arrival totals use first discovery time, falling back to the stored addition date only for legacy records. Seven- and thirty-day periods include today in UTC. Future timestamps are excluded; publication changes and regeneration do not create new arrivals. The counts follow public visibility and are independent of search filters.
 
 ## Topic assessment (contracts 5–6)
 

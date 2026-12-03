@@ -89,6 +89,35 @@ class AdminUser(Base):
     password_hash = Column(String, nullable=False)
     created_at = Column(DateTime, default=utcnow)
 
+
+class SitePage(Base):
+    __tablename__ = 'site_pages'
+    id = Column(Integer, primary_key=True)
+    slug = Column(String, unique=True, nullable=False)
+    draft = Column(Text, nullable=False)
+    published = Column(Text)
+    published_slug = Column(String, unique=True)
+    is_trashed = Column(Boolean, default=False, nullable=False)
+    revision = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utcnow, nullable=False)
+    published_at = Column(DateTime)
+
+
+class PageHistory(Base):
+    __tablename__ = 'page_history'
+    id = Column(Integer, primary_key=True)
+    page_id = Column(Integer, ForeignKey('site_pages.id'), nullable=False, index=True)
+    action = Column(String, nullable=False)
+    draft = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+
+class PageAlias(Base):
+    __tablename__ = 'page_aliases'
+    slug = Column(String, primary_key=True)
+    page_id = Column(Integer, ForeignKey('site_pages.id'), nullable=False)
+
 class AdminSession(Base):
     __tablename__ = 'admin_sessions'
     token_hash = Column(String, primary_key=True)
@@ -199,7 +228,7 @@ class Database:
 
     def check(self):
         with self.engine.connect() as connection:
-            if connection.exec_driver_sql('PRAGMA user_version').scalar() != 9:
+            if connection.exec_driver_sql('PRAGMA user_version').scalar() != 10:
                 raise RuntimeError('Run python init_db.py before starting the application')
 
     def migrate(self):
@@ -211,12 +240,12 @@ class Database:
             connection.exec_driver_sql('BEGIN IMMEDIATE')
             try:
                 version = connection.exec_driver_sql('PRAGMA user_version').scalar()
-                if version > 9:
+                if version > 10:
                     raise RuntimeError('Database is newer than this application')
-                if version == 9:
+                if version == 10:
                     connection.rollback()
                     return
-                if version in (2, 3, 4, 5, 6, 7, 8):
+                if version in (2, 3, 4, 5, 6, 7, 8, 9):
                     if version == 2:
                         self._migrate_v3(connection)
                     if version < 4:
@@ -229,7 +258,9 @@ class Database:
                         self._migrate_v7(connection)
                     if version < 8:
                         self._migrate_v8(connection)
-                    self._migrate_v9(connection)
+                    if version < 9:
+                        self._migrate_v9(connection)
+                    self._migrate_v10(connection)
                     connection.commit()
                     return
                 Base.metadata.create_all(connection)
@@ -263,6 +294,7 @@ class Database:
                 self._migrate_v7(connection)
                 self._migrate_v8(connection)
                 self._migrate_v9(connection)
+                self._migrate_v10(connection)
                 connection.commit()
             except Exception:
                 connection.rollback()
@@ -374,6 +406,26 @@ class Database:
         connection.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_topic_status ON articles(duplicate_of,coalesce(json_extract(coalesce(topic_override,ai_content),'$.topic_status'),'unassessed'))")
         connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_processing_queue ON articles(is_hidden,duplicate_of,attempts,manual_edit,regenerate_requested,ai_status,doi_key,source)')
         connection.exec_driver_sql('PRAGMA user_version=9')
+
+    @staticmethod
+    def _migrate_v10(connection):
+        from page_seeds import PAGE_SEEDS
+        from page_documents import validate_document
+        for table in (SitePage.__table__, PageHistory.__table__, PageAlias.__table__):
+            table.create(connection, checkfirst=True)
+        for seed in PAGE_SEEDS:
+            if connection.execute(text('SELECT id FROM site_pages WHERE slug=:slug'), {'slug': seed['slug']}).first():
+                continue
+            data = dict(seed, document=validate_document(seed['document']))
+            encoded = json.dumps(data, ensure_ascii=False, sort_keys=True)
+            now = utcnow()
+            result = connection.execute(SitePage.__table__.insert().values(slug=data['slug'], draft=encoded,
+                published=encoded, published_slug=data['slug'], created_at=now, updated_at=now, published_at=now))
+            connection.execute(PageHistory.__table__.insert().values(page_id=result.inserted_primary_key[0],
+                action='import', draft=encoded, created_at=now))
+        connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_article_discovered ON articles(discovered_at)')
+        connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_article_legacy_added ON articles(date_added) WHERE discovered_at IS NULL')
+        connection.exec_driver_sql('PRAGMA user_version=10')
 
 database = Database(Settings.from_env().database_path)
 SessionLocal = database.session

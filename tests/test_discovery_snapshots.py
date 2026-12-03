@@ -152,6 +152,8 @@ def test_schema8_replays_legacy_windows_without_touching_content_or_budget(store
         db.commit()
     with store.engine.begin() as conn:
         conn.exec_driver_sql('DROP INDEX ix_article_source_created')
+        conn.exec_driver_sql('DROP INDEX ix_article_discovered')
+        conn.exec_driver_sql('DROP INDEX ix_article_legacy_added')
         for col in ('discovered_at','source_created_at','discovery_lane'):
             conn.exec_driver_sql(f'ALTER TABLE articles DROP COLUMN {col}')
         for col in ('bootstrap_end','snapshot','last_completed_at','last_total','last_new'):

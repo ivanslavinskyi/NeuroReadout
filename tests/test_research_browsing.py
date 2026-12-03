@@ -31,10 +31,10 @@ def test_topic_chip_leaves_topic_route_but_other_chips_keep_it(client, published
     page = client.get('/topics/imaging?source=PubMed&method=fmri&order=asc').text
     topic_url = removal_url(page, 'category_id')
     assert urlsplit(topic_url).path == '/'
-    assert parse_qs(urlsplit(topic_url).query) == {'source':['PubMed'], 'method':['fmri'], 'order':['asc']}
+    assert parse_qs(urlsplit(topic_url).query) == {'source':['PubMed'], 'method':['fmri'], 'order':['asc'], 'limit':['20']}
     method_url = removal_url(page, 'method')
     assert urlsplit(method_url).path == '/topics/imaging'
-    assert parse_qs(urlsplit(method_url).query) == {'source':['PubMed'], 'order':['asc']}
+    assert parse_qs(urlsplit(method_url).query) == {'source':['PubMed'], 'order':['asc'], 'limit':['20']}
     assert 'Topic: Brain imaging' in page
 
 

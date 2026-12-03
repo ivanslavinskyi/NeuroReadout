@@ -1,7 +1,50 @@
-{% extends 'base.html' %}{% block content %}<article class="prose"><p class="eyebrow">NEUROREADOUT</p><h1>{{ heading }}</h1>
-{% if page == 'about' %}<p class="lead">More time for research. Less time sorting through papers.</p><p>NeuroReadout helps researchers and graduate students follow neuroscience publications across glioma research, neurodegeneration, neuroimaging and epilepsy.</p><h2>A starting point for reading</h2><p>Browse work from PubMed and arXiv, search for a method or question, and save papers for later. Each record links to its source and offers citation exports using the original scientific title.</p><p>The service offers concise AI summaries of available source abstracts and clearly labelled alternative source texts. It does not replace reading a paper, establish scientific consensus, or provide medical advice.</p>
-{% elif page == 'methodology' %}<p class="lead">A short summary. A clear path to the evidence.</p><h2>1. Collect the source record</h2><p>We collect publication metadata and abstracts from PubMed and arXiv. When a PubMed record has no standard abstract, an available plain-language summary or alternative abstract may be used; its source type is clearly labelled. Authors, identifiers and publication dates come from these sources. arXiv records are labelled as preprints; inclusion in PubMed is not itself a guarantee of peer review or study quality.</p><h2>2. Generate one structured summary</h2><p>GPT-6 Luna produces a research title, summary, search description, keywords, and structured facts: research question, study design, population, sample size, comparator, main result, primary outcome, follow-up and limitations when the available source text supports them. Titles aim to describe the paper without overstating its findings. Older records retain their previous summaries until an update is needed.</p><p>Research filters use a limited set of study designs, study systems, methods and conditions. Missing information is left unspecified. Older papers may not yet have structured tags.</p><h2>3. Publish automatically</h2><p>Papers enter the research feed after format validation and an automated topic-relevance assessment. Excluded records retain their direct links. They are not routinely reviewed by a human. Optional corrections can be made by the administrator. A format check does not establish scientific accuracy.</p><h2>Read with context</h2><p>Abstracts can omit methods, uncertainty and limitations. The model can make mistakes. Review the original publication before citing it or using a finding. A missing limitation field means it was not extracted, not that a study has no limitations.</p><p>Metadata and source status are refreshed when a record is collected again. Updates and retractions may not appear immediately. Collection is bounded and is not an exhaustive literature search.</p>
-{% elif page == 'contact' %}<p class="lead">Questions, corrections, or a paper we should look at?</p><p>Email <a href="mailto:contact@neuroreadout.com">contact@neuroreadout.com</a>. For a correction, include the article link and the original source.</p>
-{% elif page == 'privacy' %}<p>The public service does not require an account. Saved papers, searches, collections, notes, comparison selections, read/view status, feed display and theme preferences stay in your browser's local storage. They are not synced between devices. You can export and import a library file to transfer papers, searches, notes and collections. Clearing browser data removes local records; keep a backup if you need them.</p><p>Administrator sign-in uses an essential HttpOnly session cookie, expiring after 12 hours. The application stores hashed session identifiers and short-lived login attempt records to limit abuse. Hosting infrastructure may record request metadata such as IP addresses and access times.</p><p>Source titles and available abstracts or plain-language summaries are sent to the configured OpenAI API for generation with response storage disabled. Public search queries and reading lists are not sent to the model by this application. Source links take you to external services with their own privacy policies.</p><p>Questions about data: <a href="mailto:contact@neuroreadout.com">contact@neuroreadout.com</a>.</p>
-{% elif page == 'terms' %}<p>NeuroReadout is a research discovery aid. Summaries are automatically generated, may be incomplete or inaccurate, and are not medical advice or a substitute for professional judgment.</p><p>Verify all findings, bibliographic details and citations against the original publication. Source articles remain subject to their authors' and publishers' rights and terms. We link to original records rather than republish full papers.</p><p>Availability, completeness and timeliness are not guaranteed. Do not abuse the service or attempt to bypass access controls. Contact us to report a correction or rights concern.</p>{% endif %}
-</article>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<div class="prose-layout">
+  <article class="prose">
+    <h1>{{ heading }}</h1>
+    {% if page == 'about' %}
+    <p class="lead">A searchable catalogue of neuroscience papers from PubMed and arXiv.</p>
+    <p>NeuroReadout covers glioma, neurodegeneration, neuroimaging and epilepsy. Each paper has source references, an AI-generated summary and study details drawn from the available source text.</p>
+    <p>You can filter and compare papers, export citations, and save reading lists, searches and notes in your browser.</p>
+    <p><a href="/methodology/">Sources and summaries</a></p>
+
+    {% elif page == 'methodology' %}
+    <h2>Sources</h2>
+    <p>Publication metadata and abstracts come from PubMed and arXiv. When a standard abstract is unavailable, a labelled alternative abstract or plain-language summary may be used. Authors, dates and identifiers come from the source record. Citations use the original scientific title.</p>
+    <p>arXiv entries are labelled as preprints. PubMed inclusion does not establish peer review or study quality.</p>
+    <h2>Summaries and study details</h2>
+    <p>AI generates a title, summary and study details from the available source text. Summaries are not routinely reviewed by a person. Missing details are left unspecified; a blank limitations field does not mean the study has no limitations.</p>
+    <h2>Coverage and updates</h2>
+    <p>Coverage is limited to selected topics and source queries. It is not an exhaustive literature search. Source corrections and retractions may appear with a delay.</p>
+    <h2>Reading and citing</h2>
+    <p>Abstracts can omit methods or limitations, and generated summaries can contain errors. Check the original publication before citing a finding. Summaries are not medical advice.</p>
+
+    {% elif page == 'contact' %}
+    <p>For questions or corrections, email <a href="mailto:contact@neuroreadout.com">contact@neuroreadout.com</a>.</p>
+    <p>When reporting an error, include the NeuroReadout article link, the original source and the detail to correct.</p>
+
+    {% elif page == 'privacy' %}
+    <h2>Browser storage</h2>
+    <p>No account is needed to browse. Saved papers, searches, collections, notes, reading and view history, comparison selections and display preferences are stored in your browser. They do not sync between devices. A library backup transfers papers, searches, reading marks, notes and collections. Clearing browser data removes local records.</p>
+    <h2>Sessions and logs</h2>
+    <p>The application stores hashed session identifiers and short-lived login attempt records. Hosting infrastructure may log IP addresses and access times.</p>
+    <h2>External services</h2>
+    <p>Source titles and available abstracts or alternative source texts are sent to the OpenAI API to generate summaries, with response storage disabled. The application does not send public search queries or reading lists to the model. Linked source sites have their own privacy policies.</p>
+    <p>Data questions: <a href="mailto:contact@neuroreadout.com">contact@neuroreadout.com</a>.</p>
+
+    {% elif page == 'terms' %}
+    <p>NeuroReadout provides publication records and automatically generated summaries. Summaries may be incomplete or inaccurate and are not medical advice or a substitute for professional judgment.</p>
+    <p>Check findings, bibliographic details and citations against the original publication. Source articles remain subject to their authors' and publishers' rights and terms. NeuroReadout links to source records and does not republish full papers.</p>
+    <p>Availability, completeness and timeliness are not guaranteed. Do not abuse the service or bypass access controls. <a href="/contact/">Contact us</a> about errors or rights concerns.</p>
+    {% endif %}
+  </article>
+  <aside class="prose-aside">
+    <nav aria-label="About NeuroReadout">
+      {% for slug, label in [('about','About'),('methodology','Sources and summaries'),('contact','Contact'),('privacy','Privacy'),('terms','Terms')] %}
+      <a href="/{{ slug }}/" {% if page == slug %}aria-current="page"{% endif %}>{{ label }}<img class="icon" src="/static/icons/external.svg" alt=""></a>
+      {% endfor %}
+    </nav>
+  </aside>
+</div>
+{% endblock %}

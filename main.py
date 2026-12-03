@@ -14,6 +14,9 @@ from fastapi import FastAPI, Request, Depends, Query, HTTPException, BackgroundT
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from sqlalchemy import func, delete, or_
 from sqlalchemy.exc import IntegrityError
@@ -27,6 +30,11 @@ from content import ArticleContent, RESEARCH_FIELDS, content_for, public_article
 from rss import rss_document
 from topic_colors import topic_styles
 from queries import Filters, article_query, citation, csv_cell
+from arrival_counts import recent_arrivals
+from catalogue_copy import feed_description
+from site_pages import published_pages, resolve_page
+from page_documents import render_document
+from page_routes import register_page_routes
 
 from taxonomy import FACETS, DEFINITIONS, FILTER_FACETS, FOLLOW_FIELDS
 import bulk
@@ -150,7 +158,7 @@ def create_app(settings=None, db_store=None):
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
         response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
-        response.headers['Cache-Control'] = 'no-store' if '/admin' in request.url.path else 'no-cache'
+        response.headers.setdefault('Cache-Control', 'no-store' if '/admin' in request.url.path else 'no-cache')
         if '/admin' in request.url.path or request.url.path.startswith('/api/') or request.url.path == '/openapi.json':
             response.headers['X-Robots-Tag'] = 'noindex, nofollow'
         return response
@@ -160,8 +168,8 @@ def create_app(settings=None, db_store=None):
             yield db
 
     def render(request, name, **context):
-        context.setdefault('title', 'NeuroReadout — Neuroscience research, made readable')
-        context.setdefault('description', 'Follow neuroscience research with concise AI summaries, source references and a personal reading list. Built for researchers and graduate students.')
+        context.setdefault('title', 'NeuroReadout — Neuroscience papers')
+        context.setdefault('description', 'PubMed and arXiv records on glioma, neurodegeneration, neuroimaging and epilepsy, with AI-generated summaries and links to original sources.')
         context.setdefault('canonical', settings.site_url + request.url.path)
         context.setdefault('share_image', settings.site_url + '/static/social-card.png')
         context.setdefault('noindex', False)
@@ -169,7 +177,31 @@ def create_app(settings=None, db_store=None):
         context.setdefault('facet_definitions', DEFINITIONS)
         context.setdefault('filter_facets', FILTER_FACETS)
         context.setdefault('topic_relation_rules', RELATION_RULES)
+        with db_store.session() as page_db:
+            context.setdefault('page_navigation', published_pages(page_db, footer_only=True))
         return templates.TemplateResponse(request=request, name=name, context=context)
+
+    register_page_routes(app, db_store, settings)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, exc):
+        # Do not echo submitted content (including malformed Unicode or secrets).
+        def safe(value):
+            return value.encode('utf-8', errors='replace').decode('utf-8') if isinstance(value, str) else value
+        errors = [dict(type=safe(e['type']), loc=[safe(x) for x in e['loc']], msg=safe(e['msg'])) for e in exc.errors()]
+        return JSONResponse({'detail': errors}, status_code=422)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def browser_error(request, exc):
+        # Preserve JSON API errors and status codes; give document navigation the shared design.
+        if 'text/html' in request.headers.get('accept', '') and not request.url.path.startswith(('/api/', '/static/')):
+            response = render(request, 'error.html', status=exc.status_code,
+                              title='Page not found — NeuroReadout' if exc.status_code == 404 else 'Request interrupted — NeuroReadout', noindex=True)
+            response.status_code = exc.status_code
+            if exc.headers:
+                response.headers.update(exc.headers)
+            return response
+        return await http_exception_handler(request, exc)
 
     def categories(db):
         from topics import collection_counts
@@ -203,6 +235,12 @@ def create_app(settings=None, db_store=None):
         return feed_response(request, filters, db)
 
     def feed_response(request, filters, db, topic=None):
+        # A browser preference affects HTML only. Explicit links always win,
+        # and API clients retain their independent default of 20 records.
+        if 'limit' not in request.query_params:
+            preferred = request.cookies.get('neuro-page-size', '')
+            if re.fullmatch(r'[0-9]{1,3}', preferred) and 1 <= int(preferred) <= 250:
+                filters.limit = int(preferred)
         query = article_query(db, filters)
         total = query.order_by(None).count()
         rows = query.offset(filters.offset).limit(filters.limit).all()
@@ -210,13 +248,15 @@ def create_app(settings=None, db_store=None):
             params = filters.model_dump(exclude_defaults=True, exclude_none=True)
             if topic:
                 params.pop('category_id', None)
+            params['limit'] = filters.limit
             params['offset'] = offset
             return request.url.path + '?' + urlencode(params)
         if filters.offset and filters.offset >= total:
-            return RedirectResponse(page_link(max(0, (max(total, 1) - 1) // filters.limit * filters.limit)), status_code=307)
+            return RedirectResponse(page_link(max(0, (max(total, 1) - 1) // filters.limit * filters.limit)), status_code=307,
+                                    headers={'Cache-Control': 'private, no-cache'})
         filtered = bool(filters.q or filters.keyword or filters.source or filters.category_id and not topic
                         or any(getattr(filters,k) for k in FILTER_FACETS) or filters.offset or filters.order != 'desc' or filters.sort_by != 'date' or filters.limit != 20)
-        title = f'{topic.display_name} — NeuroReadout' if topic else 'NeuroReadout — Neuroscience research, made readable'
+        title = f'{topic.display_name} — NeuroReadout' if topic else 'NeuroReadout — Neuroscience papers'
         topic_list = categories(db)
         active_filters = []
         labels = {'q':'Search', 'keyword':'Keyword text', 'category_id':'Topic', 'source':'Source',
@@ -230,6 +270,7 @@ def create_app(settings=None, db_store=None):
                 value = FACETS[FILTER_FACETS[key]][value]
             params = filters.model_dump(exclude_defaults=True, exclude_none=True)
             params.pop(key, None); params.pop('offset', None)
+            params['limit'] = filters.limit
             path = request.url.path
             if topic and key == 'category_id': path = '/'
             elif topic: params.pop('category_id', None)
@@ -237,14 +278,24 @@ def create_app(settings=None, db_store=None):
                                        remove_url=path + ('?' + urlencode(params) if params else '')))
         follow_query = urlencode(filters.model_dump(include=FOLLOW_FIELDS, exclude_defaults=True, exclude_none=True))
         saved_query = urlencode(filters.model_dump(include=FOLLOW_FIELDS | {'order', 'sort_by'}, exclude_defaults=True, exclude_none=True))
-        return render(request, 'feed.html', title=title, topic=topic, filters=filters, total=total,
+        page_size_fields = filters.model_dump(exclude={'offset', 'limit'}, exclude_defaults=True, exclude_none=True)
+        if topic:
+            page_size_fields.pop('category_id', None)
+        response = render(request, 'feed.html', title=title, description=feed_description(topic), topic=topic, filters=filters, total=total,
+                      recent_counts=recent_arrivals(db) if not topic else None,
                       active_filters=active_filters,
                       saved_query=saved_query,
                       follow_query=follow_query, follow_name=' · '.join(filter(None, [filters.q or filters.keyword, topic.display_name if topic else next((c['display_name'] for c in topic_list if c['id'] == filters.category_id), ''), filters.source])) or 'All research',
                       articles=[public_article(a) for a in rows], categories=topic_list, noindex=filtered,
+                      page_size_options=sorted({20, 50, 100, 150, 200, 250, filters.limit}),
+                      page_size_fields=page_size_fields, page_size_action=request.url.path,
+                      page_start=filters.offset + 1 if rows else 0,
+                      page_end=min(filters.offset + len(rows), total),
                       prev=page_link(max(0, filters.offset-filters.limit)) if filters.offset else None,
                       next=page_link(filters.offset+filters.limit) if filters.offset+filters.limit < total else None,
                       export_query=urlencode(filters.model_dump(exclude_none=True)))
+        response.headers['Cache-Control'] = 'private, no-cache'
+        return response
 
     @app.get('/topics/{slug}', response_class=HTMLResponse)
     def topic_page(slug: str, request: Request, filters: Annotated[Filters, Query()], db=Depends(get_db)):
@@ -263,7 +314,7 @@ def create_app(settings=None, db_store=None):
 
     @app.get('/api/articles/count-today')
     def count_today(db=Depends(get_db)):
-        return {'count': db.query(Article).filter(Article.date_added == date.today(), visibility()).count()}
+        return {'count': recent_arrivals(db)['today']}
 
     @app.get('/api/categories')
     def public_categories(db=Depends(get_db)):
@@ -363,7 +414,7 @@ def create_app(settings=None, db_store=None):
 
     @app.get('/library/', response_class=HTMLResponse)
     def library(request: Request):
-        return render(request, 'library.html', title='Your reading list — NeuroReadout', noindex=True)
+        return render(request, 'library.html', title='Your library — NeuroReadout', noindex=True)
 
     @app.get('/robots.txt')
     def robots():
@@ -770,11 +821,14 @@ def create_app(settings=None, db_store=None):
         return {'status': 'scheduled'}
 
     @app.get('/{page}/', response_class=HTMLResponse)
-    def information(page: str, request: Request):
-        names = {'about': 'About', 'methodology': 'How summaries work', 'contact': 'Contact', 'privacy': 'Privacy', 'terms': 'Terms of use'}
-        if page not in names:
-            raise HTTPException(404, 'Page not found')
-        return render(request, 'information.html', page=page, heading=names[page], title=names[page] + ' — NeuroReadout')
+    def information(page: str, request: Request, db=Depends(get_db)):
+        row, redirect = resolve_page(db, page)
+        if redirect:
+            return RedirectResponse('/' + row.published_slug + '/', status_code=301)
+        snapshot = json.loads(row.published)
+        return render(request, 'page.html', page=page, heading=snapshot['title'],
+                      body_html=render_document(snapshot['document']),
+                      title=snapshot['title'] + ' — NeuroReadout', description=snapshot['description'])
 
     return app
 

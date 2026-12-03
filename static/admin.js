@@ -36,10 +36,24 @@
     if (!response.ok) {
       if (response.status === 401 && path !== 'login') signedOut();
       const detail = Array.isArray(data.detail) ? data.detail.map(e => `${e.loc.slice(1).join('.')}: ${e.msg}`).join('; ') : data.detail;
-      throw new Error(detail || 'Request failed. Please try again.');
+      const failure = new Error(detail || 'Request failed. Please try again.'); failure.status = response.status; throw failure;
     }
     return data;
   }
+  window.neuroAdmin = {
+    api,
+    get signedIn() { return Boolean(csrf); },
+    async upload(path, file) {
+      const response = await fetch('/api/admin/' + path, {method: 'POST', credentials: 'same-origin',
+        headers: {'Content-Type': file.type, 'X-CSRF-Token': csrf, 'X-Requested-With': 'NeuroReadout'}, body: file});
+      let data; try { data = await response.json(); } catch { throw new Error('Upload failed. Please try again.'); }
+      if (!response.ok) {
+        if (response.status === 401) signedOut();
+        const failure = new Error(data.detail || 'Image upload failed'); failure.status = response.status; throw failure;
+      }
+      return data;
+    }
+  };
   async function guarded(button, task, target = '#admin-error') {
     if (button) button.disabled = true; error('', target);
     const editing = target === '#article-error';
@@ -51,9 +65,10 @@
       $('#run-ai').disabled = workerRunning; $('#run-all').disabled = workerRunning;
     }
   }
-  function signedOut() { csrf = ''; listVersion++; updateVersion++; $('#login-form').hidden = false; $('#admin-app').hidden = true; $('#logout').hidden = true; document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
+  function signedOut() { csrf = ''; listVersion++; updateVersion++; $('#login-form').hidden = false; $('#login-intro').hidden = false; $('#admin-app').hidden = true; $('#logout').hidden = true; document.querySelectorAll('dialog[open]').forEach(d => d.close()); window.dispatchEvent(new CustomEvent('neuro:admin-session', {detail:{signedIn:false}})); }
   async function signedIn(data) {
-    csrf = data.csrf_token; $('#login-form').hidden = true; $('#admin-app').hidden = false; $('#logout').hidden = false;
+    csrf = data.csrf_token; $('#login-form').hidden = true; $('#login-intro').hidden = true; $('#admin-app').hidden = false; $('#logout').hidden = false;
+    window.dispatchEvent(new CustomEvent('neuro:admin-session', {detail:{signedIn:true}}));
     const parameters = new URLSearchParams(location.search);
     for (const [key, value] of parameters) {
       const field = $('#admin-search').elements[key];
@@ -61,18 +76,32 @@
       if (field) field.value = value;
     }
     await Promise.all([loadArticles(), refreshTopics()]);
+    const initialTab = location.hash.slice(1);
+    if (['topics', 'pages', 'status', 'updates'].includes(initialTab)) await showTab(initialTab);
     const articleId = parameters.get('article');
     if (/^[1-9]\d{0,9}$/.test(articleId || '')) await openArticle(articleId);
   }
   $('#login-form').addEventListener('submit', event => { event.preventDefault(); guarded(event.submitter, async () => {
     const form = new FormData(event.target); const data = await api('login', 'POST', Object.fromEntries(form)); event.target.reset(); await signedIn(data);
   }); });
-  $('#logout').addEventListener('click', event => guarded(event.target, async () => { await api('logout', 'POST', {}); signedOut(); }));
-  document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => guarded(button, async () => {
-    for (const name of ['articles', 'topics', 'status']) { $('#tab-' + name).hidden = name !== button.dataset.tab; $(`[data-tab="${name}"]`).setAttribute('aria-pressed', String(name === button.dataset.tab)); }
-    if (button.dataset.tab === 'topics') await loadTopics();
-    if (button.dataset.tab === 'status') await loadStatus();
-  })));
+  $('#logout').addEventListener('click', event => {
+    if (window.neuroPages && !window.neuroPages.canLeave()) return;
+    guarded(event.target, async () => { await api('logout', 'POST', {}); signedOut(); });
+  });
+  async function showTab(tab) {
+    if (tab !== 'pages' && !$('#tab-pages').hidden && window.neuroPages && !window.neuroPages.canLeave()) { history.replaceState(null, '', location.pathname + location.search + '#pages'); return; }
+    for (const name of ['articles', 'topics', 'pages', 'status', 'updates']) { $('#tab-' + name).hidden = name !== tab; $(`[data-tab="${name}"]`).setAttribute('aria-pressed', String(name === tab)); }
+    history.replaceState(null, '', location.pathname + location.search + '#' + tab);
+    window.dispatchEvent(new CustomEvent('neuro:admin-tab', {detail:{tab}}));
+    if (tab === 'topics') await loadTopics();
+    if (tab === 'status') await loadStatus();
+    if (tab === 'updates') await loadUpdates();
+  }
+  document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => guarded(button, () => showTab(button.dataset.tab))));
+  window.addEventListener('hashchange', () => {
+    const tab = location.hash.slice(1);
+    if (csrf && ['articles','topics','pages','status','updates'].includes(tab)) guarded(null, () => showTab(tab));
+  });
   async function loadArticles() {
     const version = ++listVersion;
     const params = new URLSearchParams(new FormData($('#admin-search'))); params.set('offset', offset);
@@ -84,12 +113,18 @@
     $('#admin-prev').disabled = offset === 0; $('#admin-next').disabled = offset + 20 >= total;
     const root = $('#admin-articles'); root.replaceChildren();
     if (!data.results.length) root.append(element('p', 'No articles match these filters.', 'muted'));
+    const table = element('table', null, 'admin-table'), header = element('thead'), headings = element('tr'), body = element('tbody');
+    for (const title of ['Research article', 'Topic', 'Status', 'Published', 'Actions']) { const cell = element('th', title); cell.scope = 'col'; headings.append(cell); }
+    header.append(headings); table.append(header, body); if (data.results.length) root.append(table);
     for (const article of data.results) {
-      const row = element('div', null, 'admin-row'), info = element('div');
+      const row = element('tr', null, 'admin-row'), info = element('td');
       info.append(element('h3', article.title), element('p', `#${article.id} · ${article.source} · Generation: ${article.ai_status} · ${article.topic_status || 'Not assessed'}${article.topic_override ? ' · Manual topics' : ''}${article.is_hidden ? ' · Hidden' : ''}${article.manual_edit ? ' · Manual content' : ''}${article.last_error ? ' · ' + article.last_error : ''}`));
       info.append(element('p', article.in_collection ? 'Public collection' : article.collection_notice, 'small muted'));
       const button = element('button', 'Edit', 'secondary'); button.addEventListener('click', () => guarded(button, () => openArticle(article.id)));
-      row.append(info, button); root.append(row);
+      const topic = element('td'), state = element('td'), published = element('td', article.date_label), actions = element('td');
+      topic.append(element('span', article.category_name || 'Unassigned', 'topic-label topic-' + article.category_id));
+      state.append(element('span', article.is_hidden ? 'hidden' : article.ai_status, 'state-label state-' + (article.is_hidden ? 'hidden' : article.ai_status)));
+      actions.append(button); row.append(info, topic, state, published, actions); body.append(row);
     }
   }
   $('#admin-search').addEventListener('submit', event => { event.preventDefault(); offset = 0; guarded(event.submitter, loadArticles); });
@@ -130,7 +165,7 @@
     $('[data-action="restore"]').hidden = !article.is_hidden;
     $('[data-action="retry"]').hidden = article.manual_edit;
   }
-  async function openArticle(id) { if (!topics.length) await refreshTopics(); error('', '#article-error'); fillArticle(await api('articles/' + id)); $('#article-dialog').showModal(); }
+  async function openArticle(id) { if (!topics.length) await refreshTopics(); error('', '#article-error'); fillArticle(await api('articles/' + id)); document.dispatchEvent(new Event('neuro:editor-open')); $('#article-dialog').showModal(); }
   $('#article-form').addEventListener('submit', event => { event.preventDefault(); guarded(event.submitter, async () => {
     const values = Object.fromEntries(new FormData(event.target));
     const baseline = Object.fromEntries(JSON.parse(articleBaseline));
@@ -195,12 +230,14 @@
     for (const topic of topics) {
       const row = element('div', null, 'admin-row'), info = element('div');
       info.append(element('h3', topic.display_name), element('p', `${topic.count} papers · Collection ${topic.is_active ? 'active' : 'paused'}`));
-      const button = element('button', 'Edit', 'secondary'); button.addEventListener('click', () => openTopic(topic)); row.append(info, button); root.append(row);
+      info.append(element('p', topic.scope_definition || 'Research scope has not been specified.', 'topic-scope'));
+      const foot = element('div', null, 'topic-foot'); foot.append(element('span', 'PubMed · arXiv'));
+      const button = element('button', 'Edit topic', 'secondary'); button.addEventListener('click', () => openTopic(topic)); foot.append(button); row.append(info, foot); root.append(row);
     }
   }
   function openTopic(topic = null) {
     topicId = topic?.id || null; topicRevision = topic?.revision ?? null; const form = $('#topic-form'); form.reset(); error('', '#topic-error');
-    for (const key of ['name', 'display_name', 'search_queries', 'color', 'scope_definition', 'pubmed_queries', 'arxiv_queries']) form.elements[key].value = topic?.[key] || (key === 'color' ? '#3b82f6' : '');
+    for (const key of ['name', 'display_name', 'search_queries', 'color', 'scope_definition', 'pubmed_queries', 'arxiv_queries']) form.elements[key].value = topic?.[key] || (key === 'color' ? '#356451' : '');
     $('#effective-queries').textContent = topic ? 'Effective queries — PubMed: ' + topic.effective_pubmed_queries.join(' | ') + ' · arXiv: ' + topic.effective_arxiv_queries.join(' | ') : '';
     form.elements.is_active.checked = topic ? topic.is_active : true; form.elements.name.readOnly = !!topic;
     $('#topic-reload').hidden = !topicId;
@@ -226,7 +263,9 @@
     try {
     const [stats] = await Promise.all([api('stats'), loadUpdates()]), metrics = $('#status-metrics'); metrics.replaceChildren();
     for (const [label, count, filter] of [['Total articles', stats.total, ''], ['Generation pending', stats.statuses.pending || 0, '?status=pending'], ['Generation ready', stats.statuses.ready || 0, '?status=ready'], ['Generation failed', stats.statuses.failed || 0, '?status=failed'], ['Public collection', stats.automation.public, '?publication=public']]) {
-      const node = element('a', label, 'panel metric'); node.href = '/admin' + filter; node.append(element('strong', String(count))); metrics.append(node);
+      const node = element('a', null, 'panel metric'); node.href = '/admin' + filter;
+      const icon = element('img', null, 'icon'); icon.src = '/static/icons/' + (label.includes('pending') ? 'clock' : label.includes('failed') ? 'warning' : label.includes('ready') ? 'check' : 'database') + '.svg'; icon.alt = '';
+      node.append(icon, element('strong', String(count)), element('span', label)); metrics.append(node);
     }
     $('#pipeline-settings').textContent = `${stats.model} · Up to ${stats.batch_limit} generations per run · ${stats.hidden} hidden papers`;
     $('#pipeline-settings').textContent += ' · ' + stats.aliases + ' preserved aliases · ' + stats.exhausted + ' exhausted content attempts';
@@ -293,12 +332,16 @@
   });
   setInterval(() => {
     if (csrf && !$('#tab-status').hidden && !$('#admin-app').hidden && !document.hidden) guarded(null, loadStatus);
+    if (csrf && !$('#tab-updates').hidden && !$('#admin-app').hidden && !document.hidden && !updateLoading) {
+      updateLoading = true; guarded(null, async () => { try { await loadUpdates(); } finally { updateLoading = false; } });
+    }
   }, 5000);
   for (const id of ['run-ai', 'run-all']) $( '#' + id).addEventListener('click', event => guarded(event.target, async () => {
     await api('run', 'POST', { fetch: id === 'run-all' }); $('#run-message').textContent = 'Run requested. Refresh status to follow progress.'; await loadStatus();
   }));
 
   let updateLoading = false, updateVersion = 0, updateActionPending = false, jobsSnapshot = '';
+  $('#refresh-updates').addEventListener('click', event => guarded(event.currentTarget, loadUpdates, '#update-error'));
   async function loadUpdates() {
     const version = ++updateVersion;
     const select = $('#update-category');
