@@ -2735,6 +2735,11 @@ textarea {
   mask:url('/static/icons/bookmark.svg') center/contain no-repeat;
 }
 
+.save-button[aria-pressed=true]:before {
+  background:var(--text);
+  mask-image:url('/static/icons/bookmark-filled.svg');
+}
+
 .read-button:before {
   mask-image:url('/static/icons/read.svg');
 }

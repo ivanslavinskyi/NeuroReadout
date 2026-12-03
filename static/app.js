@@ -27,10 +27,11 @@
     }
     clearTimeout(noticeTimer);
     const hide = () => {
-      if (node.contains(document.activeElement)) { noticeTimer = setTimeout(hide, 5000); return; }
+      const hovered = window.matchMedia('(hover: hover)').matches && node.matches(':hover');
+      if (node.contains(document.activeElement) || hovered) { noticeTimer = setTimeout(hide, 1000); return; }
       node.hidden = true;
     };
-    if (!options.persistent) noticeTimer = setTimeout(hide, options.undo ? 20000 : 8000);
+    if (!options.persistent) noticeTimer = setTimeout(hide, options.undo ? 5000 : 3000);
   }
   window.neuroNotice = notice;
   try { const theme = localStorage.getItem('neuro-theme'); if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme; }
