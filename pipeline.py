@@ -75,6 +75,10 @@ def _run(db_store, settings, fetch, generate, limit, sources, *, automatic=False
                 errors.append(f'AI: {type(exc).__name__}')
         try:
             detail['sitemap_chunks'] = build_sitemaps(db_store, settings)
+        except AlreadyRunning:
+            # A separate retry/admin builder owns publication. Database triggers
+            # retain every content change, including commits during its snapshot.
+            detail['sitemap_pending'] = True
         except Exception as exc:
             errors.append(f'Sitemap: {type(exc).__name__}')
     except BaseException:

@@ -35,7 +35,7 @@ Protect `.env`, the database and snapshots with host filesystem permissions. The
 2. Create a consistent timestamped database snapshot with `tools/backup_db.py`. Include the `page-media/` directory beside the database in the same protected backup set.
 3. Check out the reviewed `main` revision from `https://github.com/ivanslavinskyi/NeuroReadout.git`. Install the pinned requirements in a fresh virtual environment using Python 3.12.
 4. Set the production `SITE_URL` to `https://neuroreadout.com`, API key and database/sitemap paths.
-5. Run `python init_db.py`. Schema 10 adds page storage/history/aliases, imports the five existing information pages once, and adds arrival-count indexes. It does not recreate topics, reset passwords or regenerate articles.
+5. Run `python init_db.py`. Schema 11 adds the split FTS index, summary provenance and durable sitemap state. Earlier migrations preserve page storage/history/aliases and arrival indexes. It does not recreate topics, reset passwords or regenerate articles.
 6. For a new installation only, run `python init_db.py --seed --admin`. To intentionally reset an existing password, run `python init_db.py --admin`.
 7. Run `python sitemap.py`, the offline tests, and a small paid synthetic `python summarize_articles.py --check-model` if checking provider access.
 8. Start one Uvicorn worker behind an HTTPS reverse proxy. Confirm `/health`, an article, a search, admin login, a seeded page, `/sitemap.xml` and `/sitemap-pages.xml`.
@@ -89,7 +89,7 @@ This read-only command reports each configured source lane, queue, budget and ob
 
 ## Durable corpus updates
 
-See `BULK_UPDATES.md`. The admin form queues a fixed job; an explicitly launched `python worker.py` processes it. `--once` limits execution to one selected item. These commands can incur API charges. Use one service-managed worker, retain existing ordinary schedules, and set provider spending controls. Queued jobs survive web/browser restarts; the worker reports offline while stopped. Do not start this service during a review that prohibits real corpus processing. Run the schema 10 migration before starting this release. Old articles retain content versions 0–5 and their stored content, but remain outside public discovery until updated under contract 6. See TOPIC_RELEVANCE.md for policy versioning and exclusions.
+See `BULK_UPDATES.md`. The admin form queues a fixed job; an explicitly launched `python worker.py` processes it. `--once` limits execution to one selected item. These commands can incur API charges. Use one service-managed worker, retain existing ordinary schedules, and set provider spending controls. Queued jobs survive web/browser restarts; the worker reports offline while stopped. Do not start this service during a review that prohibits real corpus processing. Run the schema 11 migration before starting this release. Old articles retain content versions 0–5 and their stored content, but remain outside public discovery until updated under contract 6. See TOPIC_RELEVANCE.md for policy versioning and exclusions.
 
 ## Backups and restore drill
 
@@ -127,8 +127,8 @@ For code rollback, restore the pre-upgrade database snapshot alongside the match
 | Some records failed | Inspect exception class and source abstract; invalid content/source inputs stop after three attempts; provider/network outages do not use this allowance |
 | Pipeline says busy | Another run holds the OS lock; do not delete lock files to bypass it |
 | Process died during a run | Service manager restarts the process; next worker marks the old run interrupted |
-| Sitemap absent (503) | Run `python sitemap.py`; check directory permissions and disk space |
-| Sitemap stale after a hide | Content already returns 404; next successful build removes the URL |
+| Sitemap pending/unavailable (503) | The web retry runs every 30 seconds; inspect sitemap state, permissions and disk space, or run `python sitemap.py`. See [Sitemap publication](SITEMAPS.md). |
+| Old sitemap chunk returns 410 | Fetch `/sitemap.xml` again; only the current fresh generation is publicly served. Retained files are private rollback material. |
 | PubMed query exceeds 10,000 results | The collector halves the date window and persists its new cutoff, resetting the page offset for safe replay. If even the minimum window (one day of forward progress plus the two-day overlap) exceeds the cap, it reports `SearchWindowTooLarge` without advancing the watermark; narrow the query or investigate the source update burst. |
 | New papers accumulate pending | Increase bounded generation frequency/capacity within the provider budget |
 

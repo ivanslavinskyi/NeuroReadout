@@ -215,6 +215,9 @@ def test_date_only_refresh_is_bounded_idempotent_and_preserves_content(store, ar
 
 def test_v5_migration_only_adds_date_storage(store, article):
     with store.engine.begin() as db:
+        # A legacy fixture predates the schema-11 publication triggers.
+        for (trigger,) in db.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'sitemap_%'").fetchall():
+            db.exec_driver_sql(f'DROP TRIGGER {trigger}')
         db.exec_driver_sql('ALTER TABLE articles DROP COLUMN publication_dates')
         db.exec_driver_sql('PRAGMA user_version=5')
     store.migrate(); store.migrate(); store.check()

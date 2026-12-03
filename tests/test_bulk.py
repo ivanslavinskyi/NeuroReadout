@@ -333,7 +333,7 @@ def test_normal_batch_rechecks_reservations_between_calls(store, article, genera
 
 
 @pytest.mark.parametrize('error', [None, 'AuthenticationError'])
-def test_monitor_distinguishes_manual_pause_from_provider_pause(store, article, error):
+def test_monitor_distinguishes_manual_pause_from_provider_pause(store, article, error, tmp_path):
     from database import PipelineRun
     from tools.check_status import check_status
     from timeutils import utcnow
@@ -344,6 +344,8 @@ def test_monitor_distinguishes_manual_pause_from_provider_pause(store, article, 
         db.add(PipelineRun(status='success', finished_at=utcnow(), detail=json.dumps(
             {'PubMed': {'errors': []}, 'arXiv': {'errors': []}, 'ai': {'error': None}})))
         db.commit()
+    from sitemap import build_sitemaps
+    build_sitemaps(store, replace(Settings.from_env(), sitemap_dir=tmp_path/'maps'))
     result = check_status(store)
     assert result['bulk_job_status'] == 'paused'
     assert result['healthy'] == (error is None)

@@ -62,6 +62,9 @@ class Article(Base):
     prompt_version = Column(String)
     input_hash = Column(String)
     generated_at = Column(DateTime)
+    content_input_hash = Column(String)
+    content_source_text_type = Column(String)
+    public_modified_at = Column(DateTime)
     updated_at = Column(DateTime, default=utcnow)
     attempts = Column(Integer, default=0, nullable=False)
     last_error = Column(String)
@@ -228,7 +231,7 @@ class Database:
 
     def check(self):
         with self.engine.connect() as connection:
-            if connection.exec_driver_sql('PRAGMA user_version').scalar() != 10:
+            if connection.exec_driver_sql('PRAGMA user_version').scalar() != 11:
                 raise RuntimeError('Run python init_db.py before starting the application')
 
     def migrate(self):
@@ -240,12 +243,12 @@ class Database:
             connection.exec_driver_sql('BEGIN IMMEDIATE')
             try:
                 version = connection.exec_driver_sql('PRAGMA user_version').scalar()
-                if version > 10:
+                if version > 11:
                     raise RuntimeError('Database is newer than this application')
-                if version == 10:
+                if version == 11:
                     connection.rollback()
                     return
-                if version in (2, 3, 4, 5, 6, 7, 8, 9):
+                if version in (2, 3, 4, 5, 6, 7, 8, 9, 10):
                     if version == 2:
                         self._migrate_v3(connection)
                     if version < 4:
@@ -260,7 +263,9 @@ class Database:
                         self._migrate_v8(connection)
                     if version < 9:
                         self._migrate_v9(connection)
-                    self._migrate_v10(connection)
+                    if version < 10:
+                        self._migrate_v10(connection)
+                    self._migrate_v11(connection)
                     connection.commit()
                     return
                 Base.metadata.create_all(connection)
@@ -295,6 +300,7 @@ class Database:
                 self._migrate_v8(connection)
                 self._migrate_v9(connection)
                 self._migrate_v10(connection)
+                self._migrate_v11(connection)
                 connection.commit()
             except Exception:
                 connection.rollback()
@@ -426,6 +432,20 @@ class Database:
         connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_article_discovered ON articles(discovered_at)')
         connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_article_legacy_added ON articles(date_added) WHERE discovered_at IS NULL')
         connection.exec_driver_sql('PRAGMA user_version=10')
+
+    @staticmethod
+    def _migrate_v11(connection):
+        from search_index import migrate_search_index
+        from sitemap_state import migrate_sitemap_state
+        columns = {c['name'] for c in inspect(connection).get_columns('articles')}
+        for name in ('content_input_hash', 'content_source_text_type'):
+            if name not in columns:
+                connection.exec_driver_sql(f'ALTER TABLE articles ADD COLUMN {name} VARCHAR')
+        # The current source hash cannot prove the input to an older summary.
+        # Leave historical provenance unknown; future generation records it.
+        migrate_search_index(connection)
+        migrate_sitemap_state(connection)
+        connection.exec_driver_sql('PRAGMA user_version=11')
 
 database = Database(Settings.from_env().database_path)
 SessionLocal = database.session

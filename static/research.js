@@ -4,15 +4,16 @@
   const $ = s => document.querySelector(s), notice = window.neuroNotice;
   const searchKey = 'neuro-searches-v1', compareKey = 'neuro-comparison-v1';
   const store = window.neuroStore;
-  const fields = ['q', 'keyword', 'category_id', 'source', 'study_design', 'study_system', 'method', 'condition', 'order', 'sort_by'];
+  const fields = ['q', 'qv', 'keyword', 'category_id', 'source', 'study_design', 'study_system', 'method', 'condition', 'order', 'sort_by'];
   function read(key) { try { const data = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(data) ? data : []; } catch { return []; } }
   function write(key, data) { if (key === searchKey) return store.update(state => { state.searches = data; }); try { localStorage.setItem(key, JSON.stringify(data)); return true; } catch { notice('Browser storage is unavailable. Changes could not be saved.'); return false; } }
   function query(value) {
     const input = new URLSearchParams(typeof value === 'string' ? value.slice(0, 2000) : ''), output = new URLSearchParams();
     for (const key of fields) {
       const value = input.get(key);
+      if (key === 'qv' && !['1','2'].includes(value)) continue;
       if (key === 'order' && !['asc','desc'].includes(value)) continue;
-      if (key === 'sort_by' && !['id','date'].includes(value)) continue;
+      if (key === 'sort_by' && !['id','date','relevance'].includes(value)) continue;
       if (!value || (key === 'category_id' && !/^[1-9]\d{0,9}$/.test(value)) || (key === 'source' && !['PubMed', 'arXiv'].includes(value))) continue;
       output.set(key, value.slice(0, key === 'keyword' ? 100 : 200));
     }
@@ -36,7 +37,7 @@
       const rssSuffix = rssParams.size ? '?' + rssParams : '';
       const editor = $('#search-editor').content.firstElementChild.cloneNode(true), form = editor.querySelector('form');
       form.elements.name.value = saved.name;
-      for (const field of fields) if (form.elements[field]) form.elements[field].value = params.get(field) || (field === 'order' ? 'desc' : field === 'sort_by' ? 'date' : '');
+      for (const field of fields) if (form.elements[field]) form.elements[field].value = params.get(field) || (field === 'order' ? 'desc' : field === 'sort_by' ? 'date' : field === 'qv' ? '1' : '');
       const description = [];
       for (const [field, value] of params) {
         const input = form.elements[field];

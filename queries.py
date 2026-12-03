@@ -1,28 +1,40 @@
 """Public query and citation helpers shared by HTML, API and exports."""
-import re
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import text, literal
+from pydantic import BaseModel, Field, field_validator, model_validator
+from sqlalchemy import text, literal, Integer, Float, func
 from sqlalchemy.orm import joinedload, with_expression
 from database import Article
 from content import citation_authors
 from publication_dates import citation_year, publication_sort
 from taxonomy import FACETS, FILTER_FACETS
 from topics import visibility, category_match
+from search import parse_search, normalize_query, identifier_condition
+from search_index import SEARCH_WEIGHTS
 
 class Filters(BaseModel):
     q: str = Field('', max_length=200)
+    qv: int = Field(1, ge=1, le=2)
     keyword: str = Field('', max_length=100)
     category_id: int | None = Field(None, ge=1)
     source: Literal['', 'PubMed', 'arXiv'] = ''
     order: Literal['desc', 'asc'] = 'desc'
-    sort_by: Literal['date', 'id'] = 'date'
+    sort_by: Literal['date', 'id', 'relevance'] = 'date'
     limit: int = Field(20, ge=1, le=250)
     offset: int = Field(0, ge=0, le=1000000)
     study_design: str = ''
     study_system: str = ''
     method: str = ''
     condition: str = ''
+
+    @field_validator('q', mode='before')
+    @classmethod
+    def normalized_query(cls, value):
+        return normalize_query(value) if isinstance(value, str) else value
+
+    @model_validator(mode='after')
+    def valid_search(self):
+        parse_search(self.q, self.qv)
+        return self
 
     @field_validator('study_design','study_system','method','condition')
     @classmethod
@@ -42,11 +54,20 @@ def article_query(db, filters, public=True):
     query = db.query(Article).options(joinedload(Article.category))
     if public:
         query = query.filter(visibility()).options(with_expression(Article.catalog_member, literal(True)))
-    if filters.q.strip():
-        words = re.findall(r'\w+', filters.q, flags=re.UNICODE)[:20]
-        if words:
-            expression = ' AND '.join('"' + word + '"' for word in words)
-            query = query.filter(Article.id.in_(text('SELECT rowid FROM articles_fts WHERE articles_fts MATCH :search'))).params(search=expression)
+    parsed = parse_search(filters.q, filters.qv)
+    ranked = None
+    if parsed.active:
+        if parsed.identifier:
+            query = query.filter(identifier_condition(parsed.identifier, public=public))
+        elif parsed.expression:
+            if filters.sort_by == 'relevance':
+                weights = ','.join(str(weight) for weight in SEARCH_WEIGHTS)
+                ranked = text(f'''SELECT rowid AS article_id,
+                    bm25(articles_fts,{weights}) AS search_score FROM articles_fts
+                    WHERE articles_fts MATCH :search''').columns(article_id=Integer, search_score=Float).subquery()
+                query = query.join(ranked, Article.id == ranked.c.article_id).params(search=parsed.expression)
+            else:
+                query = query.filter(Article.id.in_(text('SELECT rowid FROM articles_fts WHERE articles_fts MATCH :search'))).params(search=parsed.expression)
         else:
             query = query.filter(Article.id == -1)
     if filters.keyword:
@@ -62,9 +83,26 @@ def article_query(db, filters, public=True):
                 query = query.filter(text("json_extract(articles.ai_content, '$.study_design') = :facet_design")).params(facet_design=value)
             else:
                 query = query.filter(text(f"EXISTS (SELECT 1 FROM json_each(articles.ai_content, '$.{field}') WHERE value = :facet_{key})")).params(**{f'facet_{key}':value})
-    sort = publication_sort(Article.publication_dates, Article.publication_date, Article.date_precision) if filters.sort_by == 'date' else Article.id
+    if ranked is not None:
+        # FTS5 scores are lower for stronger matches. Relevance is always best
+        # first; order only controls the date/added sorts, including old URLs.
+        return query.order_by(ranked.c.search_score.asc(), Article.id.desc())
+    sort = Article.id if filters.sort_by == 'id' else publication_sort(Article.publication_dates, Article.publication_date, Article.date_precision)
     sorting = sort.asc().nullslast() if filters.order == 'asc' else sort.desc().nullslast()
     return query.order_by(sorting, Article.id.asc() if filters.order == 'asc' else Article.id.desc())
+
+
+def article_count(db, filters, public=True):
+    """Count the same matches without BM25, loading rows or paging the result.
+
+    Removing ORDER BY from a relevance query alone leaves its FTS join in place;
+    SQLite may then probe MATCH for every public candidate. The ordinary IN
+    membership query instead materializes matching IDs once. A copy preserves
+    the caller's selected ordering for the actual result page.
+    """
+    count_filters = filters.model_copy(update={'sort_by': 'id'})
+    query = article_query(db, count_filters, public=public).order_by(None)
+    return query.with_entities(func.count(Article.id)).scalar()
 
 
 def single_line(value):

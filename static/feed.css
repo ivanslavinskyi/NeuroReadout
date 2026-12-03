@@ -1,4 +1,42 @@
 /* Explicit filter application and progressive feed navigation. */
+.search-help {
+  grid-column:1/-1;
+  margin:8px 0;
+  max-width:75ch;
+}
+
+.article-card mark {
+  background:#e3ebbe;
+  color:#25362f;
+  border-radius:2px;
+  padding:0 .04em;
+  box-decoration-break:clone;
+  -webkit-box-decoration-break:clone;
+}
+
+[data-theme=dark] .article-card mark {
+  background:#526b37;
+  color:#fff9df;
+}
+
+.search-snippet {
+  margin:10px 0 14px;
+  padding:9px 12px;
+  border-left:2px solid var(--border);
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.7;
+  overflow-wrap:anywhere;
+}
+
+.search-snippet-label {
+  display:block;
+  color:var(--text);
+  font-size:11px;
+  font-weight:700;
+  margin-bottom:3px;
+}
+
 .feed>.search-form>.filter-apply-actions {
   grid-column:1/-1;
   display:flex;

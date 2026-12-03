@@ -61,11 +61,14 @@ def status(db, settings=None, now=None):
     new_queued = queue_query(db, new_only=True).count()
     if queued and not budget['remaining']:
         warnings.append('Automatic daily request limit reached; queue is preserved')
+    from sitemap_state import warnings as sitemap_warnings
+    sitemap, sitemap_reasons = sitemap_warnings(db, settings, now)
+    warnings.extend(sitemap_reasons)
     from topics import visibility, counts
     ambiguous = db.query(Article.doi_key).filter(Article.doi_key.is_not(None), Article.duplicate_of.is_(None)).group_by(
         Article.doi_key, Article.source).having(func.count() > 1).distinct().count()
     return dict(sources=sources, queue=queued, new_queue=new_queued, update_queue=queued-new_queued,
-        ambiguous_doi_groups=ambiguous,
+        ambiguous_doi_groups=ambiguous, sitemap=sitemap,
         linked=queue_query(db, include_linked=True).count()-queued,
         public=db.query(Article).filter(visibility()).count(), topics=counts(db),
         budget=budget, options=options.model_dump(), concurrency=options.concurrency, batch_limit=options.batch_limit,

@@ -37,7 +37,7 @@ def run_worker(db_store, settings, once=False, job_id=None, concurrency=1, reque
                     print(json.dumps({k: data[k] for k in ('id', 'status', 'processed', 'total', 'counts', 'input_tokens', 'output_tokens', 'last_error')}, default=str), flush=True)
                     last_progress = progress
                 if data['status'] in ('completed', 'cancelled', 'paused'):
-                    flush_sitemaps(db_store, settings)
+                    flush_sitemaps(db_store, settings, force=True)
                     return data['status']
             state = process_one(db_store, settings, job_id=job_id)
             flush_sitemaps(db_store, settings)

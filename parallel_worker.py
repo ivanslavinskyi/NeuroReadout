@@ -40,7 +40,8 @@ def run_parallel(db_store, settings, job_id, concurrency, request_interval):
                                           'concurrency': concurrency}, default=str), flush=True)
                         last_progress = progress
                     if time.monotonic() - last_sitemap_check >= 5 or not futures:
-                        bulk.flush_sitemaps_locked(db_store, settings)
+                        terminal = data['status'] in ('completed', 'cancelled', 'paused') and not futures
+                        bulk.flush_sitemaps_locked(db_store, settings, force=terminal)
                         last_sitemap_check = time.monotonic()
                     if data['status'] in ('completed','cancelled','paused'):
                         if not futures:

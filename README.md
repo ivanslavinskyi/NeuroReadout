@@ -16,7 +16,7 @@ The **Forest & Paper** interface uses locally bundled Manrope fonts, the approve
 - Homepage arrival counts for Today, Last 7 days and Last 30 days, based on first addition to the catalogue in UTC rather than publication or regeneration dates.
 - A single strict JSON response for the headline, summary, SEO title, description, keywords, study design and reported limitations.
 - Source-derived bibliography, original scientific titles, canonical/OG metadata and safe JSON-LD.
-- Mobile layouts, full-text search, removable active filters, stable pagination and dark mode. A browser-local switch offers cards or a compact list with expandable summaries.
+- Mobile layouts, full-text search with phrase matching, relevance ordering, scientific identifiers and server-rendered highlights, removable active filters, stable pagination and dark mode. A browser-local switch offers cards or a compact list with expandable summaries.
 - A browser-local Library with independent read history, direct collection assignment, private notes, guarded Undo, filtered RIS export and validated JSON backup/recovery for browser or domain transfers.
 - Editable saved searches retaining filters and sort order, filtered RSS, and a row-aligned comparison table for two to four public papers.
 - Structured research facts from the same JSON response, read markers, citations, RIS/BibTeX and filtered CSV/JSON export.
@@ -66,7 +66,7 @@ python init_db.py --admin
 python sitemap.py
 ```
 
-The current SQLite schema is **10**. Deploy backend and static files together, stop web/worker processes, take a consistent backup, and run `python init_db.py` before restarting an existing installation. This migration adds page drafts, publication snapshots, history, URL aliases and arrival indexes; it imports the five existing information pages without changing their approved copy. It preserves articles, credentials and discovery progress. Back up the `page-media/` directory beside the database together with the SQLite snapshot. See [page management](docs/STATIC_PAGES.md) and [operations](docs/OPERATIONS.md).
+The current SQLite schema is **11**. Deploy backend and static files together, stop web/worker processes, take a consistent backup, and run `python init_db.py` before restarting an existing installation. Schema 11 rebuilds the FTS index with separate title fields, authors and journals, adds summary provenance and durable sitemap state, and tracks public page modification times. Existing CMS pages and publication snapshots remain intact. It preserves articles, credentials and discovery progress. Back up the `page-media/` directory beside the database together with the SQLite snapshot. See [page management](docs/STATIC_PAGES.md) and [operations](docs/OPERATIONS.md).
 
 The destination must not already exist. `--admin` resets the configured user's password and revokes sessions; ordinary `python init_db.py` only migrates the schema.
 
@@ -88,6 +88,9 @@ Initial routine limits: 200 model requests per UTC day, at most 10 for existing 
 - [Automatic discovery, DOI links and spending controls](docs/AUTOMATIC_PUBLISHING.md)
 - [Architecture and data model](docs/ARCHITECTURE.md)
 - [AI JSON contract and optional editing](docs/CONTENT_PIPELINE.md)
+- [Search syntax, relevance and highlights](docs/SEARCH.md)
+- [Sitemap publication and recovery](docs/SITEMAPS.md)
+- [SEO and summary provenance](docs/SEO_AND_PROVENANCE.md)
 - [Source abstracts, plain-language summaries and input provenance](docs/SOURCE_INPUTS.md)
 - [Installation, scheduling, backups and incident runbook](docs/OPERATIONS.md)
 - [Public/admin API reference](docs/API.md)

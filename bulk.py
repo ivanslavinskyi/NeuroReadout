@@ -393,31 +393,37 @@ def _provider_failure(db_store, job_id, article_id, error, permanent=False, retr
         return job.status
 
 
-def flush_sitemaps(db_store, settings):
-    try:
-        with pipeline_lock(db_store.path.with_suffix('.pipeline.lock')):
-            flush_sitemaps_locked(db_store, settings)
-    except AlreadyRunning:
-        return
+def flush_sitemaps(db_store, settings, *, force=False):
+    # The builder owns a separate sitemap lock; pipeline ownership is unrelated.
+    return flush_sitemaps_locked(db_store, settings, force=force)
 
 
-def flush_sitemaps_locked(db_store, settings):
-    """Caller owns pipeline lock; also used by the parallel coordinator."""
+def flush_sitemaps_locked(db_store, settings, *, force=False):
+    """May be called while holding the pipeline lock; never acquires it here."""
     with db_store.session() as db:
-        dirty=db.query(UpdateJob).filter(UpdateJob.sitemap_dirty.is_(True), or_(UpdateJob.sitemap_at.is_(None), UpdateJob.sitemap_at < utcnow()-timedelta(minutes=5), and_(UpdateJob.status.in_(('completed','cancelled')),UpdateJob.sitemap_error.is_(None)))).all()
-        if not dirty:return
+        query=db.query(UpdateJob).filter(UpdateJob.sitemap_dirty.is_(True))
+        if not force:
+            query=query.filter(or_(UpdateJob.sitemap_at.is_(None), UpdateJob.sitemap_at < utcnow()-timedelta(minutes=5), and_(UpdateJob.status.in_(('completed','cancelled')),UpdateJob.sitemap_error.is_(None))))
+        dirty=query.all()
+        if not dirty:
+            from sitemap_state import status
+            if not force or status(db, settings)['ready']:
+                return
         snapshots = {job.id: job.updated_at for job in dirty}
     error = None
     try:
-        build_sitemaps(db_store,settings)
+        result = build_sitemaps(db_store,settings)
+    except AlreadyRunning:
+        return
     except Exception as exc:
         error = type(exc).__name__
+        result = 0
     with db_store.session() as db:
         db.connection().exec_driver_sql('BEGIN IMMEDIATE')
         for job_id, updated_at in snapshots.items():
             job = db.get(UpdateJob, job_id)
             # A parallel result committed during the build still needs a refresh.
-            if error is None and job.updated_at == updated_at:
+            if error is None and result != 0 and job.updated_at == updated_at:
                 job.sitemap_dirty = False
             job.sitemap_error = error
             job.sitemap_at = utcnow()

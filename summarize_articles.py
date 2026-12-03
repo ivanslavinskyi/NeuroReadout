@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from automation_budget import DailyLimitReached
 from work_identity import can_generate, generation_representative
 from config import Settings
-from content import ArticleContent, SCHEMA, GENERATION_SCHEMA, normalize_generated, PROMPT_VERSION, CONTENT_VERSION, GENERATION_EFFORT, content_for, remember_content, publication_types_for, source_text_type_for
+from content import ArticleContent, SCHEMA, GENERATION_SCHEMA, normalize_generated, PROMPT_VERSION, CONTENT_VERSION, GENERATION_EFFORT, content_for, remember_content, publication_types_for, source_text_type_for, capture_content_source
 from database import Article, UpdateItem, UpdateJob, input_digest, database
 from source_refresh import refresh_source, needs_source_refresh, SourceRefreshError, SourceUnavailableError, NoUsableSource, usable_abstract, quarantine_unassessed
 logger = logging.getLogger(__name__)
@@ -233,6 +233,7 @@ def apply_generated(article, result, model):
     article.prompt_version = PROMPT_VERSION
     article.content_version = CONTENT_VERSION
     article.input_hash = input_digest(article.title, article.abstract)
+    capture_content_source(article)
     article.generated_at = article.updated_at = utcnow()
     article.manual_edit = False
     article.regenerate_requested = False

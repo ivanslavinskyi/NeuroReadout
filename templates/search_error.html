@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="research-tools">
+  <div class="hero page-heading"><h1>Check your search</h1></div>
+  <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+  <form action="/" method="get" class="stack">
+    <input type="hidden" name="qv" value="2">
+    <label>Search papers<input type="search" name="q" value="{{ search_value }}" maxlength="200" aria-describedby="search-help"></label>
+    <p id="search-help" class="small muted">Enter up to 20 words. Use quotes for an exact phrase, or enter a DOI, PMID or arXiv ID.</p>
+    <button type="submit">Search</button>
+  </form>
+  <p><a href="/">View all papers</a></p>
+</section>
+{% endblock %}

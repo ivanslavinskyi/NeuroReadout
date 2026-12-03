@@ -1,6 +1,7 @@
 """One JSON contract for automatic generation, manual edits and public rendering."""
 import json
 import copy
+from datetime import datetime
 from publication_dates import date_view
 from urllib.parse import urlsplit
 from typing import Literal
@@ -142,6 +143,49 @@ def source_text_type_for(article):
     return kind if kind in ('abstract', 'plain_language_summary', 'other_abstract', 'missing') else 'unknown'
 
 
+def capture_content_source(article):
+    """Bind a successfully generated summary to the exact effective input.
+
+    ``input_hash`` is mutable ingestion state, not proof of an older summary's
+    input. Never use it to backfill missing content provenance.
+    """
+    from database import input_digest
+    article.content_input_hash = input_digest(article.title, article.abstract)
+    article.content_source_text_type = source_text_type_for(article)
+
+
+def update_manual_content_source(article, previous_summary):
+    """Keep provenance for SEO-only edits; do not invent it for rewritten prose."""
+    if article.summary != previous_summary:
+        article.content_input_hash = None
+        article.content_source_text_type = None
+        article.generated_at = None
+
+
+def summary_provenance(article):
+    from database import input_digest
+    fingerprint = getattr(article, 'content_input_hash', None)
+    kind = getattr(article, 'content_source_text_type', None)
+    if not (article.summary or '').strip():
+        return dict(summary_source_state='unknown', summary_source_notice=None,
+                    summary_source_type=None, summary_generated_at=None)
+    if article.topic_pending and article.last_error == 'NoUsableSource':
+        state, notice = 'unavailable', None  # The source-text notice explains it.
+    elif fingerprint:
+        changed = (fingerprint != input_digest(article.title, article.abstract)
+                   or kind != source_text_type_for(article))
+        state = 'changed' if changed else 'current'
+        notice = ('The source record has changed since this summary was created. '
+                  'The earlier summary is shown here until it is updated.') if changed else None
+    else:
+        state = 'unknown'
+        notice = None
+    generated_at = getattr(article, 'generated_at', None) if fingerprint else None
+    return dict(summary_source_state=state, summary_source_notice=notice,
+                summary_source_type=kind if fingerprint else None,
+                summary_generated_at=generated_at.isoformat() + 'Z' if generated_at else None)
+
+
 def source_text_display(article):
     kind = source_text_type_for(article)
     labels = {'abstract': 'Abstract', 'plain_language_summary': 'Plain-language summary',
@@ -155,11 +199,14 @@ def source_text_display(article):
     if unavailable:
         notice = ('Current source text is unavailable. This older summary is retained for reference and has not been refreshed.'
                   if retained else 'No usable source text is available for this record, so a summary could not be generated.')
-    basis = {'abstract': 'THE ABSTRACT', 'plain_language_summary': 'A PLAIN-LANGUAGE SUMMARY', 'other_abstract': 'AN ALTERNATIVE ABSTRACT', 'manual': 'MANUALLY EDITED SOURCE TEXT'}.get(kind, 'AVAILABLE SOURCE TEXT')
+    provenance = summary_provenance(article)
+    basis = {'abstract': 'THE ABSTRACT', 'plain_language_summary': 'A PLAIN-LANGUAGE SUMMARY', 'other_abstract': 'AN ALTERNATIVE ABSTRACT', 'manual': 'MANUALLY EDITED SOURCE TEXT'}.get(provenance['summary_source_type'], 'AVAILABLE SOURCE TEXT')
+    prefix = 'EDITED SUMMARY' if article.manual_edit else 'AI-GENERATED SUMMARY'
+    summary_basis = prefix if provenance['summary_source_state'] == 'unknown' else prefix + ' · BASED ON ' + basis
     return dict(source_text_type=kind, source_text_label=labels[kind], source_text_notice=notice,
                 summary_unavailable=unavailable and not retained,
                 summary_basis=('ARCHIVED SUMMARY · SOURCE TEXT UNAVAILABLE' if retained else 'SUMMARY UNAVAILABLE')
-                if unavailable else 'AI SUMMARY · BASED ON ' + basis)
+                if unavailable else summary_basis, **provenance)
 
 
 def citation_authors(article):
@@ -190,6 +237,9 @@ def date_label(article):
 
 def public_article(article):
     data = content_for(article)
+    from seo import status_aware_metadata
+    data['seo_title'], data['seo_description'] = status_aware_metadata(
+        data['seo_title'], data['seo_description'], article.source_status)
     from topics import effective, listed
     data.update(effective(article))
     in_collection = listed(article)
@@ -210,6 +260,7 @@ def public_article(article):
                 **date_view(article), url=safe_url(article.url), path=path_for(article),
                 category_id=article.category_id, in_collection=in_collection, collection_notice=collection_notice,
                 category_name=article.category.display_name if article.category else 'Research',
+                category_path='/topics/' + article.category.name if article.category else None,
                 is_legacy=not bool(article.ai_content), content_version=article.content_version or 0,
                 facet_labels={key: [FACETS[key][v] for v in ([data[key]] if key == 'study_design' and data[key] else data[key] or []) if v in FACETS[key]] for key in FACETS}, **data)
 
@@ -223,7 +274,10 @@ def remember_content(article):
     article.previous_metadata = json.dumps({'content_version': article.content_version or 0,
         'prompt_version': article.prompt_version, 'ai_model': article.ai_model,
         'category_id': article.category_id, 'topic_policy_version': article.topic_policy_version,
-        'topic_pending': article.topic_pending})
+        'topic_pending': article.topic_pending,
+        'content_input_hash': getattr(article, 'content_input_hash', None),
+        'content_source_text_type': getattr(article, 'content_source_text_type', None),
+        'generated_at': article.generated_at.isoformat() if article.generated_at else None})
 
 
 def restore_content(article):
@@ -238,6 +292,9 @@ def restore_content(article):
     article.ai_model = metadata.get('ai_model')
     article.topic_policy_version = metadata.get('topic_policy_version')
     article.topic_pending = metadata.get('topic_pending', False)
+    article.content_input_hash = metadata.get('content_input_hash')
+    article.content_source_text_type = metadata.get('content_source_text_type')
+    article.generated_at = datetime.fromisoformat(metadata['generated_at']) if metadata.get('generated_at') else None
     if 'category_id' in metadata:
         article.category_id = metadata['category_id']
     from topics import sync_category

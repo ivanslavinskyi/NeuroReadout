@@ -154,6 +154,9 @@ def test_schema8_replays_legacy_windows_without_touching_content_or_budget(store
         conn.exec_driver_sql('DROP INDEX ix_article_source_created')
         conn.exec_driver_sql('DROP INDEX ix_article_discovered')
         conn.exec_driver_sql('DROP INDEX ix_article_legacy_added')
+        # A schema-7 fixture predates publication invalidation triggers.
+        for (trigger,) in conn.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'sitemap_%'").fetchall():
+            conn.exec_driver_sql(f'DROP TRIGGER {trigger}')
         for col in ('discovered_at','source_created_at','discovery_lane'):
             conn.exec_driver_sql(f'ALTER TABLE articles DROP COLUMN {col}')
         for col in ('bootstrap_end','snapshot','last_completed_at','last_total','last_new'):

@@ -57,7 +57,8 @@ def test_hide_every_surface_and_sitemap(published_article, admin, article, store
     assert admin.get('/api/export/json').json() == []
     build_sitemaps(store, settings)
     assert admin.get('/sitemap.xml').status_code == 200
-    content = ''.join(p.read_text() for p in settings.sitemap_dir.glob('*.xml'))
+    index = ET.fromstring(admin.get('/sitemap.xml').text)
+    content = ''.join(admin.get(node.text).text for node in index.findall('.//{*}loc'))
     assert f'/articles/{article}-' not in content
     revision = result.json()['revision']
     assert admin.post(f'/api/admin/articles/{article}/action', json={'action': 'restore', 'revision': revision}).status_code == 200

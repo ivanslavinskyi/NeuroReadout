@@ -22,7 +22,7 @@ flowchart LR
 | Module | Responsibility |
 |---|---|
 | `config.py` | Environment configuration and absolute application paths |
-| `database.py` | ORM models, connections, explicit schema v8 migration |
+| `database.py` | ORM models, connections, explicit schema v11 migration |
 | `automation.py`, `automation_config.py`, `automation_budget.py` | Due discovery, operator limits, durable UTC-day reservations and status |
 | `work_identity.py` | Exact DOI links, generation preference and public representative selection |
 | `init_db.py` | Migration and explicitly requested topic/admin initialization |
@@ -62,7 +62,7 @@ Failed regeneration keeps an existing usable summary visible. A new pending reco
 
 ## Migration
 
-`Database.migrate()` runs explicitly, under `BEGIN IMMEDIATE`, and records `PRAGMA user_version=9`. Startup only checks this version. It does not create topics, administrator accounts or reassign uncategorized articles.
+`Database.migrate()` runs explicitly, under `BEGIN IMMEDIATE`, and records `PRAGMA user_version=11`. Startup only checks this version. It does not create topics, administrator accounts or reassign uncategorized articles.
 
 The migration adds fields and indexes, initializes existing nonempty summaries as ready, generates stable slugs and builds FTS5. Source IDs are extracted from recognized PubMed/arXiv URLs. arXiv version suffixes are normalized. For a repeated source identity, the earliest ID remains canonical and every other record is retained as an alias; no title similarity matching or row deletion occurs. Future ingestion updates the canonical record from the source.
 
@@ -74,7 +74,7 @@ A partial unique index enforces `(source, source_id)` for canonical records. For
 
 ## Search and rendering
 
-FTS5 indexes the original title and generated headline, abstract, summary and keywords through insert/update/delete triggers. An external-content view combines both titles without storing another copy. AI/manual headline changes update the index. Search terms are tokenized and quoted, then passed as a bound MATCH parameter. Queries combine all tokens. Source/topic filters and date/ID ordering are applied in SQL; ID is the stable tie-breaker.
+FTS5 indexes the original title and generated headline, abstract, summary and keywords through insert/update/delete triggers. Separate external-content columns keep the original and generated titles distinct, and also index authors and journals. AI/manual changes update the index through triggers. Bounded NFC-normalized search expressions are bound parameters. New forms use qv=2 for all words and quoted phrases; omitted qv keeps older all-word query semantics. Date/ID ordering and BM25 relevance have stable tie-breakers. Structured, escaped match segments and contextual snippets are rendered by Jinja; API/export/citation fields remain plain text. See [Search](SEARCH.md).
 
 Public feed, topics, details and information pages are rendered on the server. Untrusted text is autoescaped; JavaScript builds dynamic nodes with `textContent`. JSON-LD uses Jinja's safe JSON serializer, not model-authored markup. Source links are restricted to HTTP(S) schemes. The API serves current database state; there is no public HTML cache requiring invalidation.
 
@@ -90,9 +90,9 @@ The comparison page renders stored facts as a semantic table, one row per charac
 
 ## URLs and sitemap
 
-Article paths use `/articles/{id}-{slug}`. The initial slug persists through AI/manual headline changes. Wrong slugs and preserved duplicate IDs redirect with 301; missing or hidden records return 404. Topic slugs are immutable in the editor. Searches, filter combinations, pagination, reading lists, saved searches, comparisons and administration use noindex. RSS also sends an X-Robots-Tag noindex header. These routes are excluded from sitemap. Public noindex pages remain crawlable so crawlers can read the directive.
+Article paths use `/articles/{id}-{slug}`. The initial slug persists through AI/manual headline changes. Wrong slugs and preserved duplicate IDs redirect with 301; missing or hidden records return 404. Topic slugs are immutable in the editor. Ordinary feed/topic pagination is indexable with a self-canonical URL. Search, filter combinations, alternative sorting, reading lists, saved searches, comparisons and administration use noindex. RSS also sends an X-Robots-Tag noindex header. These routes are excluded from sitemap. Public noindex pages remain crawlable so crawlers can read the directive.
 
-Sitemap chunks contain at most 10,000 URLs and are checked against the 50 MB limit. One static/topic chunk and article chunks use immutable generation filenames. Only after all chunks succeed is the index replaced atomically. Old chunks remain for seven days. Hiding blocks content immediately; a previous sitemap snapshot can retain that URL until the next build.
+Sitemap chunks contain at most 10,000 URLs and are checked against the 50 MB limit. One static/topic chunk and article chunks use immutable generation filenames. Only after all chunks succeed is the index replaced atomically. Historical files may be retained for recovery but are not public: nonactive generations return 410. Dirty/missing/origin-mismatched maps return 503 with Retry-After until rebuilt. Database triggers persist publication revisions in the source transaction; a separate cross-process lock serializes builders, and the web lifespan retries pending work independently of article workers. See [Sitemap publication](SITEMAPS.md).
 
 ## Deliberate limits
 

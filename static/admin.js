@@ -275,6 +275,12 @@
     const focusedSource = document.activeElement?.closest('#automation-status details')?.dataset.source;
     automaticRoot.replaceChildren();
     if (automatic) {
+      if (automatic.sitemap) {
+        const map = automatic.sitemap;
+        const state = map.ready ? 'Current' : map.pending ? 'Update pending' : 'Not published';
+        const built = map.last_success_at ? new Date(map.last_success_at.replace(' ', 'T') + 'Z').toLocaleString() : 'never';
+        automaticRoot.append(element('p', `Sitemap: ${state} · Revision ${map.published_revision}/${map.requested_revision} · Last published ${built}`, 'small'));
+      }
       const budget = automatic.budget;
       automaticRoot.append(element('p', `${automatic.public} public papers · ${automatic.new_queue} new papers queued · ${automatic.update_queue} existing papers queued · ${automatic.linked} linked versions waiting or covered`));
       if (automatic.ambiguous_doi_groups) automaticRoot.append(element('p', `${automatic.ambiguous_doi_groups} ambiguous DOI groups retained as separate records.`, 'small'));

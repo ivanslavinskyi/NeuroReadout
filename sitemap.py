@@ -1,68 +1,172 @@
-"""Build immutable sitemap chunks, then atomically replace the index."""
+"""Publish versioned, immutable sitemap files guarded by a durable DB revision."""
 import os
+import logging
+import re
 import uuid
 from datetime import datetime
 from xml.etree.ElementTree import Element, SubElement, tostring
-from sqlalchemy import func
+from fastapi.responses import Response, StreamingResponse
+from sqlalchemy import func, text
 from config import Settings
 from content import path_for
 from database import Article, Category, database
+from locking import pipeline_lock
+from sitemap_state import ensure_origin, policy_signature, status
+from timeutils import utcnow
 from topics import visibility
+
 NS = 'http://www.sitemaps.org/schemas/sitemap/0.9'
 PAGES = ('/',)
 
+
+class SitemapResponse(Response):
+    """Keep the validated immutable bytes, but apply transport backpressure.
+
+    StreamingResponse's synchronous iterator runs in its thread pool, giving the
+    event loop a checkpoint between writes and before EOF. This bounds application
+    frames; it does not claim to resolve the intermittent native Windows timeouts
+    also observed with FileResponse. No path is reopened after validation.
+    """
+    chunk_size = 64 * 1024
+
+    async def __call__(self, scope, receive, send):
+        chunks = (self.body[offset:offset+self.chunk_size]
+                  for offset in range(0, len(self.body), self.chunk_size))
+        response = StreamingResponse(chunks, status_code=self.status_code,
+                                     media_type=self.media_type, background=self.background)
+        # Preserve Content-Length computed from all validated bytes, plus any
+        # headers/cookies set by callers. StreamingResponse normally omits length.
+        response.raw_headers = self.raw_headers
+        await response(scope, receive, send)
+
+
+def _write_chunk(folder, generation, number, items, origin):
+    root = Element('urlset', xmlns=NS)
+    for path, modified in items:
+        url = SubElement(root, 'url')
+        SubElement(url, 'loc').text = origin + path
+        if modified:
+            SubElement(url, 'lastmod').text = modified.isoformat(timespec='seconds') + 'Z'
+    filename = f'sitemap-{generation}-{number}.xml'
+    data = tostring(root, encoding='utf-8', xml_declaration=True)
+    if len(data) > 50_000_000:
+        raise ValueError('Sitemap chunk exceeds size limit')
+    (folder / filename).write_bytes(data)
+    return filename
+
+
 def build_sitemaps(db_store=database, settings=None):
+    """Return chunk count; zero means a concurrent edit superseded this snapshot.
+
+    The separate OS lock serializes admin, CLI, bulk and retry callers. Only the
+    short final transaction blocks writers; a changing corpus keeps its durable
+    request and is never exposed through an obsolete generation.
+    """
     settings = settings or Settings.from_env()
+    with pipeline_lock(db_store.path.with_suffix('.sitemap.lock')):
+        ensure_origin(db_store, settings)
+        try:
+            return _build_locked(db_store, settings)
+        except Exception as exc:
+            with db_store.session() as db:
+                db.execute(text('UPDATE sitemap_state SET last_error=:error WHERE id=1'),
+                           dict(error=type(exc).__name__))
+                db.commit()
+            raise
+
+
+def _build_locked(db_store, settings):
     folder = settings.sitemap_dir
     folder.mkdir(parents=True, exist_ok=True)
     generation = uuid.uuid4().hex
     filenames = []
-    def write_chunk(items):
-        root = Element('urlset', xmlns=NS)
-        for path, modified in items:
-            url = SubElement(root, 'url')
-            SubElement(url, 'loc').text = settings.site_url + path
-            if modified:
-                SubElement(url, 'lastmod').text = modified.isoformat(timespec='seconds') + 'Z'
-        filename = f'sitemap-{generation}-{len(filenames)}.xml'
-        data = tostring(root, encoding='utf-8', xml_declaration=True)
-        if len(data) > 50_000_000:
-            raise ValueError('Sitemap chunk exceeds size limit')
-        (folder / filename).write_bytes(data)
-        filenames.append(filename)
     with db_store.session() as db:
+        db.execute(text('UPDATE sitemap_state SET last_attempt_at=:now WHERE id=1'), dict(now=utcnow().isoformat(sep=' ')))
+        db.commit()
+    # Explicit BEGIN gives category/article/state reads one SQLite WAL snapshot.
+    with db_store.session() as db:
+        db.connection().exec_driver_sql('BEGIN')
+        snapshot = status(db, settings)
         static = [(p, None) for p in PAGES]
         static += [('/topics/' + c.name, None) for c in db.query(Category).order_by(Category.id)]
-        write_chunk(static)
+        for offset in range(0, len(static), 10000):
+            filenames.append(_write_chunk(folder, generation, len(filenames), static[offset:offset+10000], settings.site_url))
         query = db.query(Article).filter(visibility(),
-                                         func.trim(func.coalesce(Article.summary, '')) != '').order_by(Article.id)
+            func.trim(func.coalesce(Article.summary, '')) != '').order_by(Article.id)
         batch = []
         for article in query.yield_per(1000):
-            batch.append((path_for(article), article.updated_at))
+            batch.append((path_for(article), article.public_modified_at))
             if len(batch) == 10000:
-                write_chunk(batch)
+                filenames.append(_write_chunk(folder, generation, len(filenames), batch, settings.site_url))
                 batch = []
         if batch:
-            write_chunk(batch)
+            filenames.append(_write_chunk(folder, generation, len(filenames), batch, settings.site_url))
     index = Element('sitemapindex', xmlns=NS)
-    # Page state is small and dynamic: draft saves never change this endpoint,
-    # and unpublishing takes effect without rebuilding the article sitemap.
-    item = SubElement(index, 'sitemap')
-    SubElement(item, 'loc').text = settings.site_url + '/sitemap-pages.xml'
-    for filename in filenames:
+    for filename in ['sitemap-pages.xml', *filenames]:
         item = SubElement(index, 'sitemap')
         SubElement(item, 'loc').text = settings.site_url + '/' + filename
+    encoded = tostring(index, encoding='utf-8', xml_declaration=True)
+    # Readers use the immutable index selected by the committed DB pointer.
+    # sitemap.xml is the operational/export copy, never the serving authority.
+    (folder / f'index-{generation}.xml').write_bytes(encoded)
     temporary = folder / f'index-{generation}.tmp'
-    temporary.write_bytes(tostring(index, encoding='utf-8', xml_declaration=True))
-    os.replace(temporary, folder / 'sitemap.xml')
-    # Retain old chunks for 7 days so crawlers holding a previous index can finish.
+    temporary.write_bytes(encoded)
+    with db_store.session() as db:
+        db.connection().exec_driver_sql('BEGIN IMMEDIATE')
+        current = status(db, settings)
+        if (current['requested_revision'] != snapshot['requested_revision'] or
+                current['origin'] != settings.site_url or current['directory'] != str(folder.resolve()) or
+                current['policy_key'] != policy_signature()):
+            temporary.unlink(missing_ok=True)
+            return 0
+        os.replace(temporary, folder / 'sitemap.xml')
+        db.execute(text('''UPDATE sitemap_state SET published_revision=:revision,
+            published_origin=:origin, published_directory=:directory, published_policy_key=:policy, generation=:generation,
+            chunk_count=:count, last_success_at=:now, last_error=NULL WHERE id=1'''),
+            dict(revision=snapshot['requested_revision'], origin=settings.site_url,
+                 directory=str(folder.resolve()), policy=policy_signature(), generation=generation,
+                 count=len(filenames), now=utcnow().isoformat(sep=' ')))
+        # Independent web retries also settle legacy job diagnostics. The global
+        # revision guard proves all committed public changes are in this snapshot.
+        db.execute(text('''UPDATE update_jobs SET sitemap_dirty=0, sitemap_error=NULL,
+            sitemap_at=:now WHERE sitemap_dirty=1 OR sitemap_error IS NOT NULL'''), dict(now=utcnow().isoformat(sep=' ')))
+        db.commit()
+    # Retention is for operational rollback only. HTTP rejects historical files.
     cutoff = datetime.now().timestamp() - 7 * 86400
-    for path in folder.glob('sitemap-*-*.xml'):
-        if path.stat().st_mtime < cutoff and path.name not in filenames:
-            path.unlink()
+    for pattern in ('sitemap-*-*.xml', 'index-*.xml', 'index-*.tmp'):
+        for path in folder.glob(pattern):
+            try:
+                if generation not in path.name and path.stat().st_mtime < cutoff:
+                    path.unlink(missing_ok=True)
+            except OSError:
+                logging.getLogger(__name__).warning('Could not remove an expired sitemap file')
     return len(filenames)
 
+
+def serve_sitemap(db_store, settings, generation=None, chunk=None):
+    """Only fresh current generations are public; historical URLs are gone."""
+    from fastapi import HTTPException
+    if generation is not None and (not re.fullmatch('[0-9a-f]{32}', generation)
+                                   or chunk is None or not 0 <= chunk <= 10000):
+        raise HTTPException(404, 'Sitemap not found')
+    with db_store.session() as db:
+        data = status(db, settings)
+    if generation is not None and generation != data['generation']:
+        raise HTTPException(410, 'This sitemap generation is no longer available')
+    if not data['ready']:
+        raise HTTPException(503, 'Sitemap update is pending', headers={'Retry-After': '30'})
+    if generation is None:
+        path = settings.sitemap_dir / f"index-{data['generation']}.xml"
+    elif chunk is None or not 0 <= chunk < data['chunk_count']:
+        raise HTTPException(404, 'Sitemap chunk not found')
+    else:
+        path = settings.sitemap_dir / f'sitemap-{generation}-{chunk}.xml'
+    try:
+        payload = path.read_bytes()
+    except FileNotFoundError:
+        raise HTTPException(503, 'Sitemap is being prepared', headers={'Retry-After': '30'})
+    return SitemapResponse(payload, media_type='application/xml', headers={'Cache-Control': 'no-cache'})
+
+
 if __name__ == '__main__':
-    from locking import pipeline_lock
-    with pipeline_lock(database.path.with_suffix('.pipeline.lock')):
-        print(f'Built {build_sitemaps()} sitemap chunks')
+    print(f'Built {build_sitemaps()} sitemap chunks')

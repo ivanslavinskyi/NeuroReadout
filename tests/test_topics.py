@@ -1,4 +1,5 @@
 import json
+import xml.etree.ElementTree as ET
 from dataclasses import replace
 import pytest
 from conftest import mock_client
@@ -32,9 +33,10 @@ def test_exclusion_is_consistent_and_reversible(published_article, client, admin
     detail=client.get(f'/api/articles/{article}').json()
     page=client.get(detail['path']).text
     assert 'noindex' in page and 'outside the current research catalogue' in page
-    settings=replace(Settings.from_env(),sitemap_dir=tmp_path/'maps')
+    settings=client.app.state.settings
     build_sitemaps(store,settings)
-    assert all(detail['path'] not in p.read_text() for p in settings.sitemap_dir.glob('*.xml'))
+    index = ET.fromstring(client.get('/sitemap.xml').text)
+    assert all(detail['path'] not in client.get(node.text).text for node in index.findall('.//{*}loc'))
     assert admin.get('/api/admin/articles?topic_status='+status).json()['total']==1
     old=admin.get(f'/api/admin/articles/{article}').json()
     result=admin.post(f'/api/admin/articles/{article}/action',json={'revision':old['revision'],'action':'rollback'})
@@ -143,6 +145,9 @@ def test_v4_migration_preserves_content_without_publishing_it(store,article,gene
     with store.engine.begin() as db:
         for index in ['ix_public_membership','ix_public_doi','ix_topic_status']:
             db.exec_driver_sql(f'DROP INDEX IF EXISTS {index}')
+        # A legacy fixture predates the schema-11 publication triggers.
+        for (trigger,) in db.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'sitemap_%'").fetchall():
+            db.exec_driver_sql(f'DROP TRIGGER {trigger}')
         for name in ['topic_override','topic_policy_version','topic_pending','discovery_queries']:
             db.exec_driver_sql(f'ALTER TABLE articles DROP COLUMN {name}')
         for name in ['scope_definition','pubmed_queries','arxiv_queries']:

@@ -5,13 +5,14 @@ import csv
 import io
 import json
 import re
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from typing import Annotated, Literal
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request, Depends, Query, HTTPException, BackgroundTasks
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, FileResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.exception_handlers import http_exception_handler
@@ -26,12 +27,15 @@ from source_refresh import needs_source_refresh
 from database import Database, Article, Category, AdminSession, PipelineRun, UpdateJob, UpdateItem, input_digest
 from middleware import RequestBodyLimit
 from auth import COOKIE, current_admin, login, csrf_token, token_hash
-from content import ArticleContent, RESEARCH_FIELDS, content_for, public_article, path_for, indexable, citation_authors, remember_content, restore_content
+from content import ArticleContent, RESEARCH_FIELDS, content_for, public_article, path_for, indexable, remember_content, restore_content, update_manual_content_source
+from seo import article_seo
 from rss import rss_document
 from topic_colors import topic_styles
-from queries import Filters, article_query, citation, csv_cell
+from queries import Filters, article_query, article_count, citation, csv_cell
+from search import search_presentations
 from arrival_counts import recent_arrivals
 from catalogue_copy import feed_description
+from feed_seo import feed_metadata
 from site_pages import published_pages, resolve_page
 from page_documents import render_document
 from page_routes import register_page_routes
@@ -143,7 +147,16 @@ def create_app(settings=None, db_store=None):
     @asynccontextmanager
     async def lifespan(app):
         db_store.check()
-        yield
+        from sitemap_state import ensure_origin, retry_pending, retry_loop
+        await asyncio.to_thread(ensure_origin, db_store, settings)
+        await asyncio.to_thread(retry_pending, db_store, settings)
+        stop = asyncio.Event()
+        sitemap_worker = asyncio.create_task(retry_loop(db_store, settings, stop))
+        try:
+            yield
+        finally:
+            stop.set()
+            await sitemap_worker
     app = FastAPI(title='NeuroReadout', version='2.0.0', lifespan=lifespan,
                   docs_url=None, redoc_url=None)
     app.state.settings = settings
@@ -189,6 +202,13 @@ def create_app(settings=None, db_store=None):
         def safe(value):
             return value.encode('utf-8', errors='replace').decode('utf-8') if isinstance(value, str) else value
         errors = [dict(type=safe(e['type']), loc=[safe(x) for x in e['loc']], msg=safe(e['msg'])) for e in exc.errors()]
+        if ('text/html' in request.headers.get('accept', '')
+                and (request.url.path == '/' or request.url.path.startswith('/topics/'))):
+            response = render(request, 'search_error.html', title='Check your search — NeuroReadout', noindex=True,
+                              errors=[error['msg'].removeprefix('Value error, ') for error in errors],
+                              search_value=safe(request.query_params.get('q', '')[:200]))
+            response.status_code = 422
+            return response
         return JSONResponse({'detail': errors}, status_code=422)
 
     @app.exception_handler(StarletteHTTPException)
@@ -242,8 +262,10 @@ def create_app(settings=None, db_store=None):
             if re.fullmatch(r'[0-9]{1,3}', preferred) and 1 <= int(preferred) <= 250:
                 filters.limit = int(preferred)
         query = article_query(db, filters)
-        total = query.order_by(None).count()
+        total = article_count(db, filters)
         rows = query.offset(filters.offset).limit(filters.limit).all()
+        presentations = search_presentations(db, rows, filters)
+        cards = [dict(public_article(a), search=presentations.get(a.id)) for a in rows]
         def page_link(offset):
             params = filters.model_dump(exclude_defaults=True, exclude_none=True)
             if topic:
@@ -254,9 +276,8 @@ def create_app(settings=None, db_store=None):
         if filters.offset and filters.offset >= total:
             return RedirectResponse(page_link(max(0, (max(total, 1) - 1) // filters.limit * filters.limit)), status_code=307,
                                     headers={'Cache-Control': 'private, no-cache'})
-        filtered = bool(filters.q or filters.keyword or filters.source or filters.category_id and not topic
-                        or any(getattr(filters,k) for k in FILTER_FACETS) or filters.offset or filters.order != 'desc' or filters.sort_by != 'date' or filters.limit != 20)
         title = f'{topic.display_name} — NeuroReadout' if topic else 'NeuroReadout — Neuroscience papers'
+        feed_meta = feed_metadata(request.url.path, filters, request.query_params, settings.site_url, title, topic=topic)
         topic_list = categories(db)
         active_filters = []
         labels = {'q':'Search', 'keyword':'Keyword text', 'category_id':'Topic', 'source':'Source',
@@ -281,12 +302,12 @@ def create_app(settings=None, db_store=None):
         page_size_fields = filters.model_dump(exclude={'offset', 'limit'}, exclude_defaults=True, exclude_none=True)
         if topic:
             page_size_fields.pop('category_id', None)
-        response = render(request, 'feed.html', title=title, description=feed_description(topic), topic=topic, filters=filters, total=total,
+        response = render(request, 'feed.html', **feed_meta, description=feed_description(topic), topic=topic, filters=filters, total=total,
                       recent_counts=recent_arrivals(db) if not topic else None,
                       active_filters=active_filters,
                       saved_query=saved_query,
                       follow_query=follow_query, follow_name=' · '.join(filter(None, [filters.q or filters.keyword, topic.display_name if topic else next((c['display_name'] for c in topic_list if c['id'] == filters.category_id), ''), filters.source])) or 'All research',
-                      articles=[public_article(a) for a in rows], categories=topic_list, noindex=filtered,
+                      articles=cards, categories=topic_list,
                       page_size_options=sorted({20, 50, 100, 150, 200, 250, filters.limit}),
                       page_size_fields=page_size_fields, page_size_action=request.url.path,
                       page_start=filters.offset + 1 if rows else 0,
@@ -309,7 +330,7 @@ def create_app(settings=None, db_store=None):
     @app.get('/api/articles/', include_in_schema=False)
     def articles(filters: Annotated[Filters, Query()], db=Depends(get_db)):
         query = article_query(db, filters)
-        return dict(total=query.order_by(None).count(), offset=filters.offset, limit=filters.limit,
+        return dict(total=article_count(db, filters), offset=filters.offset, limit=filters.limit,
                     results=[public_article(a) for a in query.offset(filters.offset).limit(filters.limit)])
 
     @app.get('/api/articles/count-today')
@@ -363,21 +384,8 @@ def create_app(settings=None, db_store=None):
         data = public_article(article)
         from work_identity import related_versions
         versions = [dict(title=row.title, source=row.source, path=path_for(row)) for row in related_versions(db, article)]
-        structured = {'@context': 'https://schema.org', '@type': 'ScholarlyArticle',
-                      'headline': article.title, 'name': data['title'],
-                      'description': data['seo_description'], 'url': settings.site_url + path_for(article)}
-        if article.doi:
-            structured['identifier'] = article.doi
-        if data['exact_publication_date']:
-            structured['datePublished'] = data['exact_publication_date']
-        if article.authors:
-            structured['author'] = [{'@type': a['type'], 'name': a['name']} for a in citation_authors(article)]
-        if data['url']:
-            structured['sameAs'] = data['url']
-        if article.journal:
-            structured['isPartOf'] = {'@type': 'Periodical', 'name': article.journal}
-        return render(request, 'article.html', article=data, title=data['seo_title'], description=data['seo_description'],
-                      citation=citation(article), structured=structured, noindex=not indexable(article), versions=versions)
+        return render(request, 'article.html', article=data, **article_seo(article, settings.site_url, data=data),
+                      citation=citation(article), noindex=not indexable(article), versions=versions)
 
     @app.get('/articles/{article_id}', include_in_schema=False)
     def bare_article(article_id: int, db=Depends(get_db)):
@@ -422,19 +430,13 @@ def create_app(settings=None, db_store=None):
 
     @app.get('/sitemap.xml')
     def sitemap_index():
-        path = settings.sitemap_dir / 'sitemap.xml'
-        if not path.is_file():
-            raise HTTPException(503, 'Sitemap is being prepared', headers={'Retry-After': '3600'})
-        return FileResponse(path, media_type='application/xml')
+        from sitemap import serve_sitemap
+        return serve_sitemap(db_store, settings)
 
     @app.get('/sitemap-{generation}-{chunk}.xml')
     def sitemap_chunk(generation: str, chunk: int):
-        if not re.fullmatch('[0-9a-f]{32}', generation) or not 0 <= chunk <= 10000:
-            raise HTTPException(404)
-        path = settings.sitemap_dir / f'sitemap-{generation}-{chunk}.xml'
-        if not path.is_file():
-            raise HTTPException(404)
-        return FileResponse(path, media_type='application/xml')
+        from sitemap import serve_sitemap
+        return serve_sitemap(db_store, settings, generation=generation, chunk=chunk)
 
     @app.get('/admin', response_class=HTMLResponse)
     @app.get('/admin/', response_class=HTMLResponse, include_in_schema=False)
@@ -569,7 +571,7 @@ def create_app(settings=None, db_store=None):
         article.updated_at = utcnow()
 
     @app.put('/api/admin/articles/{article_id}', dependencies=[Depends(current_admin)])
-    def edit_article(article_id: int, form: ArticleEdit, tasks: BackgroundTasks, db=Depends(get_db)):
+    def edit_article(article_id: int, form: ArticleEdit, db=Depends(get_db)):
         article = editable(db, article_id, form.revision)
         previous_input = input_digest(article.title, article.abstract)
         if form.abstract and len(form.abstract) > settings.max_abstract_chars:
@@ -583,8 +585,10 @@ def create_app(settings=None, db_store=None):
             try: validate_topics(form.content, policy(db))
             except ValueError as exc: raise HTTPException(422,str(exc))
             remember_content(article)
+            previous_summary = article.summary
             article.ai_content = form.content.model_dump_json()
             article.summary = form.content.summary
+            update_manual_content_source(article, previous_summary)
             article.keywords = ', '.join(form.content.keywords)
             article.manual_edit = True
             article.regenerate_requested = False
@@ -645,12 +649,10 @@ def create_app(settings=None, db_store=None):
                     article.ai_status = 'pending'
         touch(article)
         db.commit()
-        from sitemap import build_sitemaps
-        tasks.add_task(build_sitemaps, db_store, settings)
         return admin_article(article)
 
     @app.post('/api/admin/articles/{article_id}/action', dependencies=[Depends(current_admin)])
-    def article_action(article_id: int, form: ActionForm, tasks: BackgroundTasks, db=Depends(get_db)):
+    def article_action(article_id: int, form: ActionForm, db=Depends(get_db)):
         article = editable(db, article_id, form.revision)
         if form.action in ('hide', 'restore'):
             article.is_hidden = form.action == 'hide'
@@ -706,8 +708,6 @@ def create_app(settings=None, db_store=None):
                 article.publication_dates = json.dumps(dates, sort_keys=True) if len(dates) > 1 else None
         touch(article)
         db.commit()
-        from sitemap import build_sitemaps
-        tasks.add_task(build_sitemaps, db_store, settings)
         return admin_article(article)
 
     @app.get('/api/admin/stats', dependencies=[Depends(current_admin)])

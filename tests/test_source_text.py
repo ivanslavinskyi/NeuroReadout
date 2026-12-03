@@ -92,7 +92,11 @@ def test_source_basis_is_visible_and_manual_text_not_mislabelled(published_artic
         db.commit()
     data = client.get(f'/api/articles/{article}').json()
     assert data['source_text_type'] == 'plain_language_summary'
-    assert 'PLAIN-LANGUAGE SUMMARY' in client.get(f'/articles/{article}-imaging-and-cognition').text
+    assert data['summary_source_type'] == 'abstract'
+    assert data['summary_source_state'] == 'changed'
+    page = client.get(f'/articles/{article}-imaging-and-cognition').text
+    assert 'BASED ON THE ABSTRACT' in page
+    assert 'Current source text: Plain-language summary' in page
     assert 'Source: Plain-language summary' in client.get('/').text
     assert 'plain-language summary' in client.get(f'/compare/?ids={article}').text
     with store.session() as db:

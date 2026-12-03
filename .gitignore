@@ -42,6 +42,7 @@ test-results/
 database/query-backups/
 
 *.worker.lock
+*.sitemap.lock
 
 # Local design exploration and brand assets
 /design/

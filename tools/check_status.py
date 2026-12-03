@@ -36,8 +36,11 @@ def check_status(db_store=database, max_age_hours=36, now=None, *, automatic=Fal
             reasons.append('Bulk update requires attention: ' + job.last_error)
         elif job and job.status != 'paused' and job.updated_at < cutoff:
             reasons.append('Bulk update job is stalled')
+        from sitemap_state import warnings as sitemap_warnings
+        sitemap, sitemap_reasons = sitemap_warnings(db, now=now)
+        reasons.extend(sitemap_reasons)
         return {'bulk_job_status': job.status if job else None, 'healthy': not reasons, 'reasons': reasons, 'last_run_status': latest.status if latest else None,
-                'sources': sources, 'last_ai_success': good_ai.finished_at.isoformat() + 'Z' if good_ai else None,
+                'sitemap': sitemap, 'sources': sources, 'last_ai_success': good_ai.finished_at.isoformat() + 'Z' if good_ai else None,
                 'eligible': eligible,
                 'pending': db.query(Article).filter_by(ai_status='pending',is_hidden=False,duplicate_of=None).count(),
                 'failed': db.query(Article).filter_by(ai_status='failed',is_hidden=False,duplicate_of=None).count()}

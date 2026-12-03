@@ -88,6 +88,7 @@ def test_v2_upgrade_preserves_manual_content_and_index(store,article,generated):
         row=db.get(Article,article);row.ai_content=json.dumps(generated);row.summary=generated['summary'];row.manual_edit=True;row.is_hidden=True;row.revision=19;db.commit()
     with store.engine.begin() as db:
         db.exec_driver_sql('ALTER TABLE source_cursors DROP COLUMN window_end')
+        db.exec_driver_sql('DROP VIEW article_search_content')
         db.exec_driver_sql('PRAGMA user_version=2')
     store.migrate();store.migrate();store.check()
     with store.session() as db:
@@ -97,21 +98,27 @@ def test_v2_upgrade_preserves_manual_content_and_index(store,article,generated):
         assert db.exec_driver_sql("SELECT count(*) FROM articles_fts WHERE articles_fts MATCH 'adults'").scalar()==1
         assert db.exec_driver_sql('PRAGMA quick_check').scalar()=='ok'
 
-def test_monitor_detects_provider_failure_even_when_sources_work(store,article):
+def test_monitor_detects_provider_failure_even_when_sources_work(store,article,tmp_path):
     from tools.check_status import check_status
     from timeutils import utcnow
     with store.session() as db:
         db.get(Article,article).ai_status='pending'
         db.add(PipelineRun(status='partial',finished_at=utcnow(),detail=json.dumps({'PubMed':{'errors':[]},'arXiv':{'errors':[]},'ai':{'error':'AuthenticationError'}})))
         db.commit()
+    from sitemap import build_sitemaps
+    from config import Settings
+    build_sitemaps(store, replace(Settings.from_env(), sitemap_dir=tmp_path/'maps'))
     status=check_status(store)
     assert not status['healthy'] and status['reasons']==['AI processing is stale or failing']
 
-def test_monitor_does_not_count_source_query_errors_as_success(store):
+def test_monitor_does_not_count_source_query_errors_as_success(store,tmp_path):
     from tools.check_status import check_status
     from timeutils import utcnow
     with store.session() as db:
         db.add(PipelineRun(status='partial',finished_at=utcnow(),detail=json.dumps({'PubMed':{'errors':[{'error':'HTTPError'}]},'arXiv':{'errors':[]}})));db.commit()
+    from sitemap import build_sitemaps
+    from config import Settings
+    build_sitemaps(store, replace(Settings.from_env(), sitemap_dir=tmp_path/'maps'))
     assert check_status(store)['reasons']==['PubMed collection is stale or failing']
 
 @pytest.mark.parametrize('origin',['https://user:password@example.org','https://example.org?query=1','https://example.org/#fragment','http://example.org'])

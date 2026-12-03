@@ -62,7 +62,7 @@ GROUP_RULES = {
 }
 LIMITS = {'study_systems': 3, 'methods': 3, 'conditions': 2}
 FILTER_FACETS = {'study_design': 'study_design', 'study_system': 'study_systems', 'method': 'methods', 'condition': 'conditions'}
-FOLLOW_FIELDS = {'q', 'keyword', 'category_id', 'source', *FILTER_FACETS}
+FOLLOW_FIELDS = {'q', 'qv', 'keyword', 'category_id', 'source', *FILTER_FACETS}
 
 
 def facet_description(group):
