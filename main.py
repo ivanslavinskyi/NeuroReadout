@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request, Depends, Query, HTTPException, BackgroundTasks
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.exception_handlers import http_exception_handler
@@ -163,6 +163,10 @@ def create_app(settings=None, db_store=None):
     app.state.database = db_store
     app.add_middleware(RequestBodyLimit)
     app.mount('/static', StaticFiles(directory=ROOT / 'static'), name='static')
+
+    @app.api_route('/favicon.ico', methods=['GET', 'HEAD'], include_in_schema=False)
+    def favicon():
+        return FileResponse(ROOT / 'static/favicon.ico', media_type='image/vnd.microsoft.icon')
 
     @app.middleware('http')
     async def security_headers(request, call_next):
