@@ -1,13 +1,15 @@
 # NeuroReadout on MainServer
 
-Updated 4 December 2026: active release `/opt/neuroreadout/releases/20261204-pending`,
+Updated 4 December 2026: active release `/opt/neuroreadout/releases/20261204-pending-v2`,
 schema **12**. Status separates pending first summaries for new source arrivals,
 pending archive first summaries and updates to existing content. These disjoint
 counts add up to the former Pending total; each card opens its filtered records.
 The production request allowance is now **10,000 per UTC day**, with **125**
 candidates per tick and the existing concurrency of **4**. The existing-summary
 allowance remains **10** within the total. No budget counter was reset. The prior
-release remains at `/opt/neuroreadout/releases/20261204-analytics-default`.
+release remains at `/opt/neuroreadout/releases/20261204-pending`. Status reads one
+SQLite snapshot so totals and pending groups remain consistent while generation
+and collection continue writing in parallel.
 
 The earlier Analytics update stores the GA4 Measurement ID and enabled
 state. New installations start off with no ID. Once enabled, the tag and analytics
@@ -35,7 +37,7 @@ release's `release-manifest.json`. The application runtime is Python 3.12.3.
 | Server | MainServer / `UkraineDirektServer`, `91.98.167.23` |
 | Canonical origin | `https://neuroreadout.com` |
 | Service user | `neuroreadout` (system account, no login shell) |
-| Release | `/opt/neuroreadout/releases/20261204-pending` |
+| Release | `/opt/neuroreadout/releases/20261204-pending-v2` |
 | Active release | `/opt/neuroreadout/current` |
 | Python environment | `/opt/neuroreadout/venv` |
 | Private configuration | `/etc/neuroreadout/app.env`, root:neuroreadout 0640 |

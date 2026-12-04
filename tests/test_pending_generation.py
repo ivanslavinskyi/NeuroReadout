@@ -103,3 +103,38 @@ def test_public_pending_record_is_an_update_and_remains_public(admin, client, st
 def test_pending_statistics_and_filters_stay_private(client):
     assert client.get('/api/admin/stats').status_code == 401
     assert client.get('/api/admin/articles?pending_group=new').status_code == 401
+
+
+def test_stats_read_snapshot_stays_consistent_while_generation_commits(admin, store, pending_records, monkeypatch):
+    import main
+
+    original_breakdown = main.pending_breakdown
+    committed = []
+
+    def finish_generation_between_counters(reader):
+        # At this point total/statuses/automation have already been read. An
+        # independent WAL writer must still commit without waiting for the GET.
+        if not committed:
+            with store.session() as writer:
+                writer.connection().exec_driver_sql('PRAGMA busy_timeout=100')
+                row = writer.get(Article, pending_records['fresh'])
+                row.ai_status = 'ready'
+                row.summary = 'Newly generated summary.'
+                writer.commit()
+            committed.append(True)
+        return original_breakdown(reader)
+
+    monkeypatch.setattr(main, 'pending_breakdown', finish_generation_between_counters)
+    first = admin.get('/api/admin/stats')
+    assert first.status_code == 200 and committed == [True]
+    before = first.json()
+    assert before['statuses']['pending'] == sum(before['pending_breakdown'].values()) == 11
+    assert before['pending_breakdown'] == {'new':3, 'archive':4, 'updates':4}
+    assert before['statuses']['ready'] == 1
+
+    # A subsequent request starts a new snapshot and observes the committed work.
+    after = admin.get('/api/admin/stats').json()
+    assert after['statuses']['pending'] == sum(after['pending_breakdown'].values()) == 10
+    assert after['pending_breakdown'] == {'new':2, 'archive':4, 'updates':4}
+    assert after['statuses']['ready'] == 2
+    assert before['total'] == after['total'] == 13

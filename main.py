@@ -734,6 +734,11 @@ def create_app(settings=None, db_store=None):
     def stats(db=Depends(get_db)):
         from locking import pipeline_is_running
         from automation import status as automation_status
+        # Python's SQLite legacy mode does not begin a transaction for SELECT.
+        # Hold one read snapshot across counters while WAL writers keep working.
+        connection = db.connection()
+        if not connection.connection.driver_connection.in_transaction:
+            connection.exec_driver_sql('BEGIN')
         rows = db.query(PipelineRun).order_by(PipelineRun.id.desc()).limit(10).all()
         automatic = automation_status(db, settings)
         return dict(total=db.query(Article).filter(Article.duplicate_of.is_(None)).count(),
