@@ -1675,6 +1675,22 @@ details[open]>summary {
   padding-bottom:20px;
 }
 
+.pending-filter {
+  display:flex;
+  align-items:flex-end;
+  flex-wrap:wrap;
+  gap:12px;
+  margin-top:16px;
+}
+
+.pending-filter label {
+  display:grid;
+  gap:4px;
+  min-width:220px;
+  font-size:12px;
+  color:var(--muted);
+}
+
 .admin-filters {
   margin-top:16px;
 }
@@ -1788,9 +1804,50 @@ details[open]>summary {
 
 .admin-status {
   display:grid;
-  grid-template-columns:repeat(5,minmax(0,1fr));
+  grid-template-columns:repeat(4,minmax(0,1fr));
   gap:15px;
   margin-bottom:26px;
+}
+
+.pending-heading {
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:8px 18px;
+  margin-bottom:14px;
+}
+
+.pending-heading h2,.pending-heading p {
+  margin:0;
+}
+
+.pending-heading h2 {
+  font-size:21px;
+}
+
+.admin-pending {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+
+.pending-arrivals {
+  background:var(--soft);
+  border-color:var(--accent);
+}
+
+.pending-label {
+  font-size:13px;
+  font-weight:700;
+  color:var(--text);
+}
+
+.pending-description,.pending-summary {
+  line-height:1.5;
+}
+
+.pending-summary {
+  margin-top:auto;
+  font-weight:700;
+  color:var(--accent);
 }
 
 .metric {
@@ -2144,6 +2201,9 @@ dialog:not(#article-dialog):not(#topic-dialog):not(#update-preview-dialog) {
     grid-template-columns:minmax(0,1fr);
   }
   .admin-status {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .admin-pending {
     grid-template-columns:repeat(3,minmax(0,1fr));
   }
   .results-toolbar .toolbar-actions {
@@ -2301,6 +2361,9 @@ dialog:not(#article-dialog):not(#topic-dialog):not(#update-preview-dialog) {
   }
   .admin-status {
     grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .admin-pending {
+    grid-template-columns:minmax(0,1fr);
   }
   .admin-nav {
     gap:7px;

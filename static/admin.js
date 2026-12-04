@@ -75,6 +75,8 @@
       if (key === 'category_id' && /^[1-9]\d{0,9}$/.test(value)) field.add(new Option('Topic #' + value, value));
       if (field) field.value = value;
     }
+    if ($('#admin-search').elements.pending_group.value) $('#admin-search').elements.status.value = 'pending';
+    syncPendingFilter();
     await Promise.all([loadArticles(), refreshTopics()]);
     const initialTab = location.hash.slice(1);
     if (['topics', 'pages', 'status', 'updates', 'analytics'].includes(initialTab)) await showTab(initialTab);
@@ -127,7 +129,34 @@
       actions.append(button); row.append(info, topic, state, published, actions); body.append(row);
     }
   }
-  $('#admin-search').addEventListener('submit', event => { event.preventDefault(); offset = 0; guarded(event.submitter, loadArticles); });
+  function syncPendingFilter() {
+    const form = $('#admin-search');
+    $('#clear-pending-group').hidden = !form.elements.pending_group.value;
+  }
+  function saveArticleFilters() {
+    const params = new URLSearchParams(location.search);
+    for (const [key, value] of new FormData($('#admin-search'))) {
+      if (value) params.set(key, value); else params.delete(key);
+    }
+    params.delete('offset');
+    const query = params.toString();
+    history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
+  }
+  function applyArticleFilters(button) {
+    offset = 0; syncPendingFilter(); saveArticleFilters(); guarded(button, loadArticles);
+  }
+  $('#admin-search').addEventListener('submit', event => { event.preventDefault(); applyArticleFilters(event.submitter); });
+  $('#admin-search').elements.pending_group.addEventListener('change', () => {
+    if ($('#admin-search').elements.pending_group.value) $('#admin-search').elements.status.value = 'pending';
+    applyArticleFilters(null);
+  });
+  $('#admin-search').elements.status.addEventListener('change', () => {
+    if ($('#admin-search').elements.status.value !== 'pending') $('#admin-search').elements.pending_group.value = '';
+    syncPendingFilter();
+  });
+  $('#clear-pending-group').addEventListener('click', event => {
+    $('#admin-search').elements.pending_group.value = ''; applyArticleFilters(event.currentTarget);
+  });
   $('#admin-prev').addEventListener('click', () => { offset = Math.max(0, offset - 20); guarded(null, loadArticles); });
   $('#admin-next').addEventListener('click', () => { offset += 20; guarded(null, loadArticles); });
   function fillArticle(article) {
@@ -262,10 +291,26 @@
     statusLoading = true;
     try {
     const [stats] = await Promise.all([api('stats'), loadUpdates()]), metrics = $('#status-metrics'); metrics.replaceChildren();
-    for (const [label, count, filter] of [['Total articles', stats.total, ''], ['Generation pending', stats.statuses.pending || 0, '?status=pending'], ['Generation ready', stats.statuses.ready || 0, '?status=ready'], ['Generation failed', stats.statuses.failed || 0, '?status=failed'], ['Public collection', stats.automation.public, '?publication=public']]) {
+    for (const [label, count, filter] of [['Total articles', stats.total, ''], ['Generation ready', stats.statuses.ready || 0, '?status=ready'], ['Generation failed', stats.statuses.failed || 0, '?status=failed'], ['Public collection', stats.automation.public, '?publication=public']]) {
       const node = element('a', null, 'panel metric'); node.href = '/admin' + filter;
       const icon = element('img', null, 'icon'); icon.src = '/static/icons/' + (label.includes('pending') ? 'clock' : label.includes('failed') ? 'warning' : label.includes('ready') ? 'check' : 'database') + '.svg'; icon.alt = '';
       node.append(icon, element('strong', String(count)), element('span', label)); metrics.append(node);
+    }
+    const pending = stats.pending_breakdown, pendingMetrics = $('#pending-metrics'); pendingMetrics.replaceChildren();
+    $('#pending-total').textContent = `${stats.statuses.pending || 0} total pending`;
+    for (const [group, label, description] of [
+      ['new', 'New arrivals pending', 'First summaries of daily source arrivals.'],
+      ['archive', 'Archive pending', 'First summaries of other collected papers.'],
+      ['updates', 'Updates pending', 'Refreshes of existing summaries.']
+    ]) {
+      const node = element('a', null, 'panel metric pending-metric');
+      node.href = '/admin?status=pending&pending_group=' + group; node.dataset.pendingGroup = group;
+      if (group === 'new') node.classList.add('pending-arrivals');
+      const icon = element('img', null, 'icon'); icon.src = '/static/icons/clock.svg'; icon.alt = '';
+      node.append(icon, element('strong', String(pending[group])), element('span', label, 'pending-label'),
+        element('span', description, 'pending-description'));
+      if (group === 'new') node.append(element('span', pending.new ? 'Processed before the archive.' : 'No new arrivals waiting.', 'pending-summary'));
+      pendingMetrics.append(node);
     }
     $('#pipeline-settings').textContent = `${stats.model} · Up to ${stats.batch_limit} generations per run · ${stats.hidden} hidden papers`;
     $('#pipeline-settings').textContent += ' · ' + stats.aliases + ' preserved aliases · ' + stats.exhausted + ' exhausted content attempts';
@@ -282,7 +327,7 @@
         automaticRoot.append(element('p', `Sitemap: ${state} · Revision ${map.published_revision}/${map.requested_revision} · Last published ${built}`, 'small'));
       }
       const budget = automatic.budget;
-      automaticRoot.append(element('p', `${automatic.public} public papers · ${automatic.new_queue} new papers queued · ${automatic.update_queue} existing papers queued · ${automatic.linked} linked versions waiting or covered`));
+      automaticRoot.append(element('p', `${automatic.public} public papers · ${automatic.new_queue} first summaries queued · ${automatic.update_queue} summary updates queued · ${automatic.linked} linked versions waiting or covered`));
       if (automatic.ambiguous_doi_groups) automaticRoot.append(element('p', `${automatic.ambiguous_doi_groups} ambiguous DOI groups retained as separate records.`, 'small'));
       automaticRoot.append(element('p', `UTC ${budget.day}: ${budget.used}/${budget.limit} total requests reserved; ${budget.updates_used}/${budget.updates_limit} existing-paper requests. Resets at 00:00 UTC.`));
       automaticRoot.append(element('p', automatic.options.enabled ? 'Routine AI processing enabled.' : 'Routine AI processing paused. Collection continues.'));

@@ -79,6 +79,21 @@ Use one host timer to invoke `python automation.py` every 15 minutes. It runs da
 
 Admin **Status → Automatic publishing and budget** persists total and existing-paper daily request limits, pause, batch size and concurrency. Defaults are 200 total requests per UTC day, at most 10 for already summarized papers, 25 candidates per tick and 4 concurrent requests. New papers are processed first. Set the update limit to 0 to preserve new publishing while stopping paid refreshes. These limits also apply to ordinary manual pipeline runs, but not explicitly requested archive jobs or model diagnostics.
 
+Status splits **Pending** into three non-overlapping groups. **New arrivals** are
+records first discovered by daily-arrival collection that have no generated
+content. **Archive** contains other pending records without generated content,
+including older imports and records found during source-update collection.
+**Updates** contains pending records with existing content, regardless of how
+they were first discovered. Each card opens the matching article filter. The
+three counts include the same canonical pending records as the previous total;
+they are not a count of publications released today or a promise that every
+record is currently eligible for automatic generation. Hidden or protected
+records can still have a pending status. Failed records have their own counter.
+
+When raising a daily request allowance, check the batch size and timer interval
+as well. A 25-candidate batch every 15 minutes permits at most 2,400 candidates
+per day. Saved production overrides are documented in [MainServer](MAIN_SERVER.md).
+
 See [Automatic publishing](AUTOMATIC_PUBLISHING.md) for cursor semantics, DOI version handling, request accounting, deployment templates and limitations. Saving options does not install a timer. The source/model calls in an actual tick use network access and may incur API charges.
 
 ```bash

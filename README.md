@@ -29,6 +29,7 @@ The **Forest & Paper** interface uses locally bundled Manrope fonts, the approve
 - Revision checks protect article, topic and page edits from stale tabs.
 - Daily arrivals, finite initial catch-up, weekly source updates, frozen PubMed ID lists and a locked publishing tick with bounded parallelism.
 - Admin spending controls: new-paper priority, separate daily allowance for existing summaries, persistent pause and request counters.
+- Pending generation is split into new source arrivals, archive first summaries and updates to existing content, with a filtered article list for each count.
 - Exact DOI links across sources, retained preprint/journal versions and one public representative for unambiguous DOI links; conflicting source metadata is kept separate.
 - Explicit SQLite migration, backups, revocable administrator sessions, CSRF protection and escaped templates.
 

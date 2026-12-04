@@ -47,6 +47,7 @@ from source_queries import collection_queries
 from automation_config import Options as AutomationOptions, read_options, save_options
 from relevance import RELATION_RULES
 from analytics_config import AnalyticsForm, read_analytics, save_analytics, public_measurement_id, content_security_policy
+from pending_generation import breakdown as pending_breakdown, group_condition as pending_group_condition
 
 templates = Jinja2Templates(directory=str(ROOT / 'templates'))
 
@@ -525,6 +526,7 @@ def create_app(settings=None, db_store=None):
 
     @app.get('/api/admin/articles', dependencies=[Depends(current_admin)])
     def admin_articles(q: str = Query('', max_length=200), status: Literal['', 'pending', 'ready', 'failed', 'hidden'] = '', topic_status: Literal['','unassessed','matched','out_of_scope','insufficient_information']='',
+                       pending_group: Literal['', 'new', 'archive', 'updates'] = '',
                        identifier: str = Query('', max_length=300), category_id: int | None = Query(None, ge=1),
                        source: Literal['', 'PubMed', 'arXiv'] = '',
                        publication: Literal['', 'public', 'excluded', 'legacy'] = '',
@@ -560,6 +562,8 @@ def create_app(settings=None, db_store=None):
             query = query.filter(Article.is_hidden.is_(True))
         elif status:
             query = query.filter(Article.ai_status == status)
+        if pending_group:
+            query = query.filter(pending_group_condition(pending_group))
         if topic_status:
             from topics import status_expression
             query = query.filter(status_expression() == topic_status)
@@ -738,6 +742,7 @@ def create_app(settings=None, db_store=None):
                     exhausted=db.query(Article).filter(Article.duplicate_of.is_(None), Article.ai_status == 'failed', Article.attempts >= 3).count(),
                     worker_running=pipeline_is_running(db_store.path.with_suffix('.pipeline.lock')),
                     statuses=dict(db.query(Article.ai_status, func.count(Article.id)).filter(Article.duplicate_of.is_(None)).group_by(Article.ai_status).all()),
+                    pending_breakdown=pending_breakdown(db),
                     model=settings.model, batch_limit=read_options(db, settings).batch_limit, automation=automatic,
                     topics=automatic['topics'], topic_policy_version=policy_version(policy(db)),
                     runs=[dict(id=r.id, started_at=r.started_at, finished_at=r.finished_at, status=r.status, detail=json.loads(r.detail)) for r in rows])

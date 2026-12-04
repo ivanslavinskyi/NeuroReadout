@@ -1,7 +1,15 @@
 # NeuroReadout on MainServer
 
-Updated 4 December 2026: active release `/opt/neuroreadout/releases/20261204-analytics-default`,
-schema **12**. Admin → Analytics now stores the GA4 Measurement ID and enabled
+Updated 4 December 2026: active release `/opt/neuroreadout/releases/20261204-pending`,
+schema **12**. Status separates pending first summaries for new source arrivals,
+pending archive first summaries and updates to existing content. These disjoint
+counts add up to the former Pending total; each card opens its filtered records.
+The production request allowance is now **10,000 per UTC day**, with **125**
+candidates per tick and the existing concurrency of **4**. The existing-summary
+allowance remains **10** within the total. No budget counter was reset. The prior
+release remains at `/opt/neuroreadout/releases/20261204-analytics-default`.
+
+The earlier Analytics update stores the GA4 Measurement ID and enabled
 state. New installations start off with no ID. Once enabled, the tag and analytics
 cookies load automatically. “We use cookies and analytics.” / “Got it” is an
 informational notice; Cookie settings retains a visitor opt-out. See
@@ -27,7 +35,7 @@ release's `release-manifest.json`. The application runtime is Python 3.12.3.
 | Server | MainServer / `UkraineDirektServer`, `91.98.167.23` |
 | Canonical origin | `https://neuroreadout.com` |
 | Service user | `neuroreadout` (system account, no login shell) |
-| Release | `/opt/neuroreadout/releases/20261204-analytics-default` |
+| Release | `/opt/neuroreadout/releases/20261204-pending` |
 | Active release | `/opt/neuroreadout/current` |
 | Python environment | `/opt/neuroreadout/venv` |
 | Private configuration | `/etc/neuroreadout/app.env`, root:neuroreadout 0640 |
@@ -53,10 +61,16 @@ manually reset or advanced. Run diagnostics show skipped books separately.
 
 `neuroreadout-web.service` and `neuroreadout-worker.service` start at boot.
 `neuroreadout-publish.timer` runs one bounded publishing tick every 15 minutes.
-The saved application limits were preserved: 500 requests per UTC day, at most
-10 for existing summaries, 25 candidates per tick, concurrency 4. These are
+The saved production limits are 10,000 requests per UTC day, at most
+10 for existing summaries, 125 candidates per tick, concurrency 4. These are
 request limits, not monetary limits. Do not run a second local scheduler against
 an independent copy of the same catalogue.
+
+The former 25-candidate batch would cap scheduled throughput at 2,400 candidates
+per day even after raising the daily budget. The 125-candidate batch allows the
+10,000-request ceiling to be used; source latency, generation time and failures
+can reduce actual throughput. First summaries for daily arrivals keep their
+priority over archive first summaries; existing-content updates follow both.
 
 `neuroreadout-backup.timer` runs daily at **04:45 UTC**, with up to two minutes
 of random delay. The script briefly pauses only NeuroReadout's writers for a
