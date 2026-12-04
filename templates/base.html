@@ -18,6 +18,7 @@
   <script src="/static/theme.js"></script>
   <link rel="stylesheet" href="/static/fonts/manrope.css"><link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/static/library.css"><link rel="stylesheet" href="/static/arrival-counts.css"><link rel="stylesheet" href="/static/page-content.css"><link rel="stylesheet" href="/topic-colors.css"><script src="/static/workspace.js" defer></script><script src="/static/app.js" defer></script><script src="/static/library.js" defer></script><script src="/static/research.js" defer></script><script src="/static/interface.js" defer></script>
   {% block head %}{% endblock %}
+  {% if analytics_measurement_id %}<link rel="stylesheet" href="/static/analytics.css"><script id="analytics-config" src="/static/analytics.js" data-measurement-id="{{ analytics_measurement_id }}" defer></script>{% endif %}
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -28,5 +29,6 @@
 </div></header>
 <main id="main" class="container">{% block content %}{% endblock %}</main>
 <footer class="site-footer"><div class="container footer-inner"><div class="footer-brand">Neuro<strong>Readout</strong></div><nav aria-label="Footer">{% for item in page_navigation %}<a href="/{{ item.slug }}/">{{ item.nav_label or item.title }}</a>{% endfor %}<a href="/rss.xml">RSS</a></nav></div></footer>
+{% if analytics_measurement_id %}<div class="container"><button type="button" id="analytics-preferences" class="text-button">Cookie settings</button></div>{% endif %}
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 </body></html>

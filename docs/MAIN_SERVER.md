@@ -1,0 +1,151 @@
+# NeuroReadout on MainServer
+
+Updated 4 December 2026: active release `/opt/neuroreadout/releases/20261204-analytics`,
+schema **12**. Admin → Analytics now stores the GA4 Measurement ID and enabled
+state. It is initially off with no ID. The cookie notice reads “We use cookies
+and analytics.” / “Got it”; the tag loads only after confirmation. See
+[Analytics setup](ANALYTICS.md). Backup, migration, authenticated HTTPS settings
+read and neighbor checks passed. The prior schema-11 snapshot is protected at
+`/root/neuroreadout-deploy-20261204/pre-schema12.db` for rollback.
+
+Deployed on 3 December 2026. Application revision:
+`4964fd5977d479fda1de3b3a658ef73bf29715bf`, plus the PubMed Bookshelf handling fix
+and deployment files in `deploy/mainserver/`. Each shipped file is hashed in the
+release's `release-manifest.json`. The application runtime is Python 3.12.3.
+
+## Placement and isolation
+
+| Resource | Value |
+|---|---|
+| Server | MainServer / `UkraineDirektServer`, `91.98.167.23` |
+| Canonical origin | `https://neuroreadout.com` |
+| Service user | `neuroreadout` (system account, no login shell) |
+| Release | `/opt/neuroreadout/releases/20261204-analytics` |
+| Active release | `/opt/neuroreadout/current` |
+| Python environment | `/opt/neuroreadout/venv` |
+| Private configuration | `/etc/neuroreadout/app.env`, root:neuroreadout 0640 |
+| Database | `/var/lib/neuroreadout/articles.db` |
+| Sitemaps / uploaded media | `/var/lib/neuroreadout/sitemaps`, `/var/lib/neuroreadout/page-media` |
+| HTTP upstream | `127.0.0.1:3300`, one Uvicorn process |
+| nginx vhost | `/etc/nginx/sites-available/neuroreadout` |
+| nginx proxy snippet | `/etc/nginx/snippets/neuroreadout-proxy.conf` |
+| Logs | systemd journal; `/var/log/nginx/neuroreadout.{access,error}.log` |
+| Backups | `/var/backups/neuroreadout`, root-only |
+
+No global Python/Node/PostgreSQL, firewall, neighbor credentials, database or vhost
+was changed. nginx was tested and gracefully reloaded. Existing service PIDs,
+start times and restart counters were compared before/after and matched.
+
+The initial release remains at `/opt/neuroreadout/releases/20261203-4964fd5`.
+The second release fixes an existing PubMed collection stall: Bookshelf records
+returned alongside articles are explicitly counted as unsupported. Missing or
+ambiguous article identifiers still fail completeness validation; no cursor was
+manually reset or advanced. Run diagnostics show skipped books separately.
+
+## Services and schedules
+
+`neuroreadout-web.service` and `neuroreadout-worker.service` start at boot.
+`neuroreadout-publish.timer` runs one bounded publishing tick every 15 minutes.
+The saved application limits were preserved: 500 requests per UTC day, at most
+10 for existing summaries, 25 candidates per tick, concurrency 4. These are
+request limits, not monetary limits. Do not run a second local scheduler against
+an independent copy of the same catalogue.
+
+`neuroreadout-backup.timer` runs daily at **04:45 UTC**, with up to two minutes
+of random delay. The script briefly pauses only NeuroReadout's writers for a
+consistent database/media capture, then resumes previously active services.
+Verification and checksums run after the application resumes. During capture,
+the site can briefly return 502; this avoids inconsistent page/media backups.
+
+Rotation keeps the **latest 14 successful complete sets**. Old complete sets
+are removed only after a new snapshot passes integrity verification. Failed
+snapshots remove their own partial set; recognized abandoned partial sets older
+than 48 hours are cleaned under the backup lock. Other directories are ignored.
+Backups are stored on this server; no off-host copy is configured.
+
+## DNS and HTTPS
+
+Both public A records now point to MainServer (checked through 1.1.1.1 and
+8.8.8.8), with no AAAA records. Public HTTPS and administrator authentication
+have been verified from the user's computer using Windows certificate trust.
+
+| Type | Name | Value |
+|---|---|---|
+| A | `@` | `91.98.167.23` |
+| A | `www` | `91.98.167.23` |
+
+The activation below has already completed; it is retained for recovery:
+
+```bash
+bash /opt/neuroreadout/current/deploy/mainserver/activate-tls.sh
+```
+
+The script requires both public resolvers to return the expected A records and
+no AAAA records. It obtains a dedicated Let's Encrypt certificate through the
+existing HTTP server, replaces only NeuroReadout's vhost, tests nginx, reloads it,
+and installs a certificate-specific renewal hook. It enables HTTP→HTTPS and
+www→apex redirects. It never restarts nginx or changes the default host.
+
+The certificate expires on **3 March 2027**. The existing `certbot.timer` handles
+renewal; its dedicated deploy hook tests and reloads nginx. A renewal simulation
+for this certificate passed. For a manual drill without Certbot's random delay:
+
+```bash
+certbot renew --cert-name neuroreadout --dry-run --no-random-sleep-on-renew
+```
+
+HTTPS `/health`, homepage, administrator login/session/logout, Secure/HttpOnly
+cookie and www redirect passed. The public HTTP host redirects to HTTPS.
+
+## Routine operations
+
+```bash
+systemctl status neuroreadout-web neuroreadout-worker
+systemctl list-timers 'neuroreadout-*'
+journalctl -u neuroreadout-publish.service -n 30 --no-pager
+systemctl start neuroreadout-backup.service
+cd /opt/neuroreadout/current
+runuser -u neuroreadout -- /opt/neuroreadout/venv/bin/python tools/check_status.py --automatic
+```
+
+Back up before replacing a release. Stop this project's timer, publishing
+service, archive worker and web service before schema migration. Deploy source
+and bundled static files together; preserve private configuration and data.
+Run `init_db.py` without `--seed` or `--admin`, rebuild sitemaps, then start only
+these services. Do not reset the existing admin password during a normal deploy.
+
+For a restore drill, use `tools/backup_db.py` to copy a completed backup into a
+new isolated location; validate its manifest checksums, `PRAGMA integrity_check`,
+counts and media. For a real restore, stop all project writers first, preserve
+the current database and WAL sidecars, restore both database and matching media,
+set service ownership, rebuild sitemaps, and validate before enabling publishing.
+
+To remove this first deployment from routing, disable this project's timers and
+services, unlink only `/etc/nginx/sites-enabled/neuroreadout`, run `nginx -t`,
+then reload nginx. Retain its database and backups. Do not restore the complete
+saved nginx tree over later changes made by other projects.
+
+## Deployment evidence
+
+- 570 Python tests passed, five optional TCP stress tests skipped; 34 JavaScript
+  tests passed; local and server dependency checks passed.
+- SQLite snapshot SHA-256 and table counts matched on transfer: 53,106 articles,
+  four topics, one administrator, five published pages and 21 historical jobs.
+- Public catalogue matched the local database: 33,593 articles before collection.
+- Pages, search, article, citation, RSS, robots, all sitemap chunks and static
+  resources returned 200 through nginx. Private admin endpoint returned 401;
+  oversized request returned 413.
+- Existing administrator login/session/logout and Secure/HttpOnly cookie verified
+  first over encrypted SSH/loopback, then through the public HTTPS domain.
+- The configured model passed a synthetic request; a bounded real publishing
+  check generated one new summary. Records without usable source text retain
+  `NoUsableSource` diagnostics and stop retrying after three attempts.
+- First backup restored to a separate database: full integrity check, counts
+  and file checksums passed. No uploaded media existed at deployment.
+- OstKompass, Shprohli and Market Radar returned 200 after deployment; Shprohli
+  readiness/workers checks passed. Neighbor nginx checksums and all eleven
+  recorded application/database service identities remained unchanged.
+- Protected first-deploy evidence is under `/root/neuroreadout-deploy-20261203/`.
+  This is a fixed migration archive, separate from daily rotating backups.
+
+The authoritative shared server inventory is in the local DevOps directory.

@@ -1,0 +1,24 @@
+[Unit]
+Description=NeuroReadout web application
+After=network.target
+
+[Service]
+User=neuroreadout
+Group=neuroreadout
+WorkingDirectory=/opt/neuroreadout/current
+ExecStart=/opt/neuroreadout/venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 3300 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=90
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/neuroreadout
+Environment=PYTHONDONTWRITEBYTECODE=1
+MemoryMax=1G
+CPUQuota=150%
+
+[Install]
+WantedBy=multi-user.target

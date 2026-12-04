@@ -340,7 +340,7 @@ def test_v10_migration_adds_missing_provenance_columns_atomically_without_backfi
     store.migrate()
     store.migrate()
     with store.engine.connect() as connection:
-        assert connection.exec_driver_sql('PRAGMA user_version').scalar() == 11
+        assert connection.exec_driver_sql('PRAGMA user_version').scalar() == 12
         after = connection.exec_driver_sql('''SELECT title, abstract, summary,
             ai_content, input_hash, generated_at FROM articles WHERE id=?''',
             (published_article,)).one()

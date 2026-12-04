@@ -18,18 +18,28 @@ def setup_topic(store):
         return row.id
 
 
-def fake_pubmed(monkeypatch, ids):
+def fake_pubmed(monkeypatch, ids, *, books=(), missing=()):
     monkeypatch.setattr('fetch_pubmed.time.sleep', lambda _: None)
     def response(url, params, **kwargs):
         result = Mock()
         if url.endswith('esearch.fcgi'):
             result.json.return_value = {'esearchresult': dict(count=str(len(ids)), idlist=list(ids))}
         else:
-            result.content = params['id']
+            records = []
+            for id in params['id'].split(','):
+                if id in missing:
+                    continue
+                if id in books:
+                    records.append(f'<PubmedBookArticle><BookDocument><PMID>{id}</PMID>'
+                                   '<DocumentTitle>Book chapter</DocumentTitle></BookDocument></PubmedBookArticle>')
+                else:
+                    records.append(f'<PubmedArticle><MedlineCitation><PMID>{id}</PMID><Article>'
+                                   f'<ArticleTitle>Study {id}</ArticleTitle><Abstract><AbstractText>'
+                                   'An imaging study of forty participants.</AbstractText></Abstract>'
+                                   '</Article></MedlineCitation></PubmedArticle>')
+            result.content = '<PubmedArticleSet>' + ''.join(records) + '</PubmedArticleSet>'
         return result
     http = Mock(); http.get.side_effect = response
-    monkeypatch.setattr('fetch_pubmed.parse_pubmed', lambda raw: [dict(source='PubMed', source_id=id,
-        title='Study '+id, abstract='An imaging study of forty participants.') for id in raw.split(',')])
     return http
 
 
@@ -76,6 +86,91 @@ def test_partial_efetch_preserves_snapshot_and_retries_without_research(store, m
     monkeypatch.setattr('fetch_pubmed.parse_pubmed', parser)
     assert collect(store, 2, http)['new'] == 2
     assert sum(c.args[0].endswith('esearch.fcgi') for c in http.get.call_args_list) == 1
+
+
+def test_mixed_book_page_resumes_snapshot_and_reports_unsupported_separately(store, monkeypatch):
+    monkeypatch.setattr('collectors.utcnow', lambda: datetime(2026, 12, 3))
+    setup_topic(store)
+    ids = [str(id) for id in range(1, 202)]
+    http = fake_pubmed(monkeypatch, ids, books={'198', '199', '200'})
+    assert collect(store, 100, http)['new'] == 100
+    result = collect(store, 100, http)
+    assert not result['errors']
+    assert (result['processed'], result['new'], result['known'], result['unsupported']) == (100, 97, 0, 3)
+    assert result['windows'][0]['remaining'] == 1
+    with store.session() as db:
+        assert db.query(Article).count() == 197
+        assert not db.query(Article).filter(Article.source_id.in_(['198', '199', '200'])).count()
+        cursor = db.query(SourceCursor).one()
+        assert cursor.offset == 200 and cursor.window_end
+        assert json.loads(cursor.snapshot)['unsupported'] == 3
+    final = collect(store, 100, http)
+    assert final['new'] == 1 and final['unsupported'] == 0
+    assert final['completed_queries'] == 1 and final['windows'][0]['unsupported'] == 3
+    with store.session() as db:
+        cursor = db.query(SourceCursor).one()
+        assert cursor.snapshot is None and cursor.offset == 0
+        assert cursor.last_total == 201 and cursor.last_new == 198
+    assert sum(c.args[0].endswith('esearch.fcgi') for c in http.get.call_args_list) == 1
+
+
+def test_books_do_not_mask_missing_article_or_advance_existing_snapshot(store, monkeypatch):
+    setup_topic(store)
+    ids = [str(id) for id in range(1, 201)]
+    missing = {'197'}
+    http = fake_pubmed(monkeypatch, ids, books={'198', '199', '200'}, missing=missing)
+    assert collect(store, 100, http)['new'] == 100
+    with store.session() as db:
+        cursor = db.query(SourceCursor).one()
+        before = (cursor.offset, cursor.checked_at, cursor.window_end, cursor.snapshot)
+    result = collect(store, 100, http)
+    assert result['errors'][0]['error'] == 'ValueError'
+    assert result['processed'] == result['unsupported'] == result['new'] == 0
+    with store.session() as db:
+        cursor = db.query(SourceCursor).one()
+        assert (cursor.offset, cursor.checked_at, cursor.window_end, cursor.snapshot) == before
+        assert db.query(Article).count() == 100
+    missing.clear()
+    retried = collect(store, 100, http)
+    assert not retried['errors'] and retried['new'] == 97 and retried['unsupported'] == 3
+    assert retried['completed_queries'] == 1
+    assert sum(c.args[0].endswith('esearch.fcgi') for c in http.get.call_args_list) == 1
+
+
+def test_all_book_page_completes_without_importing_or_counting_known_articles(store, monkeypatch):
+    setup_topic(store)
+    result = collect(store, 100, fake_pubmed(monkeypatch, ['1', '2'], books={'1', '2'}))
+    assert not result['errors'] and result['completed_queries'] == 1
+    assert result['processed'] == result['unsupported'] == 2
+    assert result['new'] == result['known'] == 0
+    with store.session() as db:
+        assert db.query(Article).count() == 0
+        cursor = db.query(SourceCursor).one()
+        assert cursor.snapshot is None and cursor.window_end is None
+        assert cursor.last_total == 2 and cursor.last_new == 0
+
+
+@pytest.mark.parametrize('book', [
+    '<PubmedBookArticle><BookDocument><PMID>999</PMID></BookDocument></PubmedBookArticle>',
+    '<PubmedBookArticle><BookDocument><PMID>1</PMID></BookDocument></PubmedBookArticle>',
+    '<PubmedBookArticle><BookDocument><ReferenceList><PMID>2</PMID></ReferenceList></BookDocument></PubmedBookArticle>',
+])
+def test_unrelated_ambiguous_or_reference_book_ids_do_not_satisfy_coverage(store, monkeypatch, book):
+    setup_topic(store)
+    http = fake_pubmed(monkeypatch, ['1', '2'], missing={'2'})
+    response = http.get.side_effect
+    def with_book(url, **kwargs):
+        result = response(url, **kwargs)
+        if url.endswith('efetch.fcgi'):
+            result.content = result.content.replace('</PubmedArticleSet>', book + '</PubmedArticleSet>')
+        return result
+    http.get.side_effect = with_book
+    result = collect(store, 100, http)
+    assert result['errors'][0]['error'] == 'ValueError'
+    with store.session() as db:
+        cursor = db.query(SourceCursor).one()
+        assert cursor.offset == 0 and cursor.snapshot and cursor.window_end
+        assert db.query(Article).count() == 0
 
 
 @pytest.mark.parametrize('ids,count', [(['1'],2), (['1','1'],2), (['bad'],1)])

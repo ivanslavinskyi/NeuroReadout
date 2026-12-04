@@ -1,0 +1,20 @@
+[Unit]
+Description=Consistent NeuroReadout database and page media backup
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/opt/neuroreadout/venv/bin/python /opt/neuroreadout/current/deploy/mainserver/backup.py
+TimeoutStartSec=20min
+TimeoutStopSec=120
+UMask=0077
+Nice=15
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+# SQLite may need WAL/SHM sidecars even for a read-only database connection.
+ReadWritePaths=/var/backups/neuroreadout /var/lib/neuroreadout

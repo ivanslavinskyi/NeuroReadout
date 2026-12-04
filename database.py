@@ -219,6 +219,14 @@ def input_digest(title, abstract):
     normalized = [' '.join((value or '').split()) for value in (title, abstract)]
     return hashlib.sha256(json.dumps(normalized, ensure_ascii=False).encode()).hexdigest()
 
+class AnalyticsSettings(Base):
+    __tablename__ = 'analytics_settings'
+    id = Column(Integer, primary_key=True)
+    measurement_id = Column(String(24), default='', nullable=False)
+    enabled = Column(Boolean, default=False, nullable=False)
+    revision = Column(Integer, default=0, nullable=False)
+
+
 class Database:
     def __init__(self, path):
         self.path = path
@@ -231,7 +239,7 @@ class Database:
 
     def check(self):
         with self.engine.connect() as connection:
-            if connection.exec_driver_sql('PRAGMA user_version').scalar() != 11:
+            if connection.exec_driver_sql('PRAGMA user_version').scalar() != 12:
                 raise RuntimeError('Run python init_db.py before starting the application')
 
     def migrate(self):
@@ -243,12 +251,12 @@ class Database:
             connection.exec_driver_sql('BEGIN IMMEDIATE')
             try:
                 version = connection.exec_driver_sql('PRAGMA user_version').scalar()
-                if version > 11:
+                if version > 12:
                     raise RuntimeError('Database is newer than this application')
-                if version == 11:
+                if version == 12:
                     connection.rollback()
                     return
-                if version in (2, 3, 4, 5, 6, 7, 8, 9, 10):
+                if version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11):
                     if version == 2:
                         self._migrate_v3(connection)
                     if version < 4:
@@ -265,7 +273,9 @@ class Database:
                         self._migrate_v9(connection)
                     if version < 10:
                         self._migrate_v10(connection)
-                    self._migrate_v11(connection)
+                    if version < 11:
+                        self._migrate_v11(connection)
+                    self._migrate_v12(connection)
                     connection.commit()
                     return
                 Base.metadata.create_all(connection)
@@ -301,10 +311,16 @@ class Database:
                 self._migrate_v9(connection)
                 self._migrate_v10(connection)
                 self._migrate_v11(connection)
+                self._migrate_v12(connection)
                 connection.commit()
             except Exception:
                 connection.rollback()
                 raise
+
+    @staticmethod
+    def _migrate_v12(connection):
+        AnalyticsSettings.__table__.create(connection, checkfirst=True)
+        connection.exec_driver_sql('PRAGMA user_version=12')
 
     @staticmethod
     def _migrate_v3(connection):

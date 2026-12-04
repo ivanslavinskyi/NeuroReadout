@@ -22,7 +22,7 @@ flowchart LR
 | Module | Responsibility |
 |---|---|
 | `config.py` | Environment configuration and absolute application paths |
-| `database.py` | ORM models, connections, explicit schema v11 migration |
+| `database.py` | ORM models, connections, explicit schema v12 migration |
 | `automation.py`, `automation_config.py`, `automation_budget.py` | Due discovery, operator limits, durable UTC-day reservations and status |
 | `work_identity.py` | Exact DOI links, generation preference and public representative selection |
 | `init_db.py` | Migration and explicitly requested topic/admin initialization |

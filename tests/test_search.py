@@ -399,7 +399,7 @@ def test_v10_migration_rebuilds_split_index_preserves_rows_and_is_repeatable(sto
     with store.session() as db:
         after = dict(db.execute(text('SELECT * FROM articles WHERE id=:id'), {'id': id}).mappings().one())
         assert {key: after[key] for key in before} == before
-        assert db.execute(text('PRAGMA user_version')).scalar() == 11
+        assert db.execute(text('PRAGMA user_version')).scalar() == 12
     assert ids(store, q='Oldoriginal') == [id]
     assert ids(store, q='Oldgenerated') == [id]
     assert ids(store, q='Newlyindexedauthor') == [id]

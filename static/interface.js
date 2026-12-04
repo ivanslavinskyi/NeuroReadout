@@ -3,7 +3,8 @@
   'use strict';
   const $ = selector => document.querySelector(selector);
   document.querySelectorAll('[data-tab]').forEach(button => {
-    const name = {articles:'file',topics:'folder',pages:'file',status:'database',updates:'refresh'}[button.dataset.tab];
+    const name = {articles:'file',topics:'folder',pages:'file',status:'database',updates:'refresh',analytics:'database'}[button.dataset.tab];
+    if (!name) return;
     const icon = document.createElement('img'); icon.src = '/static/icons/' + name + '.svg'; icon.alt = ''; icon.className = 'icon'; button.prepend(icon);
   });
   document.addEventListener('click', event => {

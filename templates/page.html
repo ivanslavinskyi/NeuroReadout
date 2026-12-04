@@ -1,7 +1,13 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="prose-layout">
-  <article class="prose cms-content"><h1>{{ heading }}</h1>{{ body_html|safe }}</article>
+  <article class="prose cms-content"><h1>{{ heading }}</h1>{{ body_html|safe }}
+  {% if page == 'privacy' and analytics_measurement_id %}
+  <section id="analytics"><h2>Optional analytics</h2>
+  <p>With your permission, Google Analytics uses cookies to help us understand visits to public pages. Google's analytics script loads only after you accept analytics cookies. You can decline or change your choice at any time using Cookie settings in the footer.</p>
+  <p>Analytics can process page visits, browser and device information, and connection information. The page-view events configured by this site omit URL query strings and fragments. Google may collect additional events depending on the property's measurement settings. Administration, Library, Saved searches and Compare pages do not load analytics.</p>
+  <p>Your analytics choice is stored in this browser for up to six months. Accepting analytics allows Google Analytics cookies. Declining keeps analytics disabled and does not affect the site or your saved library. <a href="https://policies.google.com/privacy" rel="noopener noreferrer">Google's privacy policy</a> describes how Google processes data.</p>
+  </section>{% endif %}</article>
   <aside class="prose-aside"><nav aria-label="Information pages">
     {% for item in page_navigation %}<a href="/{{ item.slug }}/" {% if page == item.slug %}aria-current="page"{% endif %}>{{ item.nav_label or item.title }}<img class="icon" src="/static/icons/arrow.svg" alt=""></a>{% endfor %}
   </nav></aside>

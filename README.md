@@ -23,7 +23,8 @@ The **Forest & Paper** interface uses locally bundled Manrope fonts, the approve
 - Topic colors controlled in administration, with automatic label text contrast and mobile topic navigation without horizontal scrolling.
 - Controlled research tags and outcome/follow-up fields from the same model response.
 - Durable bulk updates with exact selection previews, progress, pause/resume/cancel and content-version tracking; selected failures can be retried as a new job with the original history preserved. A separate worker is started explicitly.
-- Five admin sections: Articles, Topics, Pages, Status and Archive updates. Identifier search, combined publication/protection filters, paginated job diagnostics, optional edits, regeneration, one-version rollback and reversible hiding.
+- Six admin sections: Articles, Topics, Pages, Status, Archive updates and Analytics. Identifier search, combined publication/protection filters, paginated job diagnostics, optional edits, regeneration, one-version rollback and reversible hiding.
+- Optional GA4 connection through Admin → Analytics, with visitor consent and exclusions for administration and private browser workspaces. See [Analytics](docs/ANALYTICS.md).
 - Page management with a locally bundled Tiptap editor, separate drafts and published versions, preview, revision history, reversible trash, navigation settings and image uploads.
 - Revision checks protect article, topic and page edits from stale tabs.
 - Daily arrivals, finite initial catch-up, weekly source updates, frozen PubMed ID lists and a locked publishing tick with bounded parallelism.
@@ -66,7 +67,7 @@ python init_db.py --admin
 python sitemap.py
 ```
 
-The current SQLite schema is **11**. Deploy backend and static files together, stop web/worker processes, take a consistent backup, and run `python init_db.py` before restarting an existing installation. Schema 11 rebuilds the FTS index with separate title fields, authors and journals, adds summary provenance and durable sitemap state, and tracks public page modification times. Existing CMS pages and publication snapshots remain intact. It preserves articles, credentials and discovery progress. Back up the `page-media/` directory beside the database together with the SQLite snapshot. See [page management](docs/STATIC_PAGES.md) and [operations](docs/OPERATIONS.md).
+The current SQLite schema is **12**. Deploy backend and static files together, stop web/worker processes, take a consistent backup, and run `python init_db.py` before restarting an existing installation. Schema 12 adds disabled-by-default analytics settings without modifying articles, credentials or discovery progress. Schema 11 introduced the split FTS index, summary provenance and durable sitemap state. Existing CMS pages and publication snapshots remain intact. Back up the `page-media/` directory beside the database together with the SQLite snapshot. See [page management](docs/STATIC_PAGES.md) and [operations](docs/OPERATIONS.md).
 
 The destination must not already exist. `--admin` resets the configured user's password and revokes sessions; ordinary `python init_db.py` only migrates the schema.
 

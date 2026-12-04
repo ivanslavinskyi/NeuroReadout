@@ -1,0 +1,25 @@
+[Unit]
+Description=NeuroReadout durable archive worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=neuroreadout
+Group=neuroreadout
+WorkingDirectory=/opt/neuroreadout/current
+ExecStart=/opt/neuroreadout/venv/bin/python -u worker.py
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=180
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/neuroreadout
+Environment=PYTHONDONTWRITEBYTECODE=1
+MemoryMax=1G
+CPUQuota=100%
+
+[Install]
+WantedBy=multi-user.target

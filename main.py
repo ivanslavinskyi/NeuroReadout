@@ -46,6 +46,7 @@ from topics import policy, policy_version, visibility, effective, validate_topic
 from source_queries import collection_queries
 from automation_config import Options as AutomationOptions, read_options, save_options
 from relevance import RELATION_RULES
+from analytics_config import AnalyticsForm, read_analytics, save_analytics, public_measurement_id, content_security_policy
 
 templates = Jinja2Templates(directory=str(ROOT / 'templates'))
 
@@ -173,7 +174,7 @@ def create_app(settings=None, db_store=None):
         response = await call_next(request)
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
-        response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        response.headers['Content-Security-Policy'] = content_security_policy(bool(getattr(request.state, 'analytics_measurement_id', None)) and response.status_code < 400)
         response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
         response.headers.setdefault('Cache-Control', 'no-store' if '/admin' in request.url.path else 'no-cache')
         if '/admin' in request.url.path or request.url.path.startswith('/api/') or request.url.path == '/openapi.json':
@@ -196,6 +197,9 @@ def create_app(settings=None, db_store=None):
         context.setdefault('topic_relation_rules', RELATION_RULES)
         with db_store.session() as page_db:
             context.setdefault('page_navigation', published_pages(page_db, footer_only=True))
+            measurement_id = public_measurement_id(page_db, request.url.path) if name not in ('error.html', 'search_error.html') else None
+            context['analytics_measurement_id'] = measurement_id
+            request.state.analytics_measurement_id = measurement_id
         return templates.TemplateResponse(request=request, name=name, context=context)
 
     register_page_routes(app, db_store, settings)
@@ -457,6 +461,14 @@ def create_app(settings=None, db_store=None):
     @app.get('/api/admin/session')
     def session(request: Request, username=Depends(current_admin)):
         return {'username': username, 'csrf_token': csrf_token(request.cookies[COOKIE])}
+
+    @app.get('/api/admin/analytics', dependencies=[Depends(current_admin)])
+    def analytics_settings(db=Depends(get_db)):
+        return read_analytics(db)
+
+    @app.put('/api/admin/analytics', dependencies=[Depends(current_admin)])
+    def update_analytics(form: AnalyticsForm, db=Depends(get_db)):
+        return save_analytics(db, form)
 
     @app.post('/api/admin/logout', dependencies=[Depends(current_admin)])
     def logout(request: Request, db=Depends(get_db)):

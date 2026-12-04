@@ -77,7 +77,7 @@
     }
     await Promise.all([loadArticles(), refreshTopics()]);
     const initialTab = location.hash.slice(1);
-    if (['topics', 'pages', 'status', 'updates'].includes(initialTab)) await showTab(initialTab);
+    if (['topics', 'pages', 'status', 'updates', 'analytics'].includes(initialTab)) await showTab(initialTab);
     const articleId = parameters.get('article');
     if (/^[1-9]\d{0,9}$/.test(articleId || '')) await openArticle(articleId);
   }
@@ -90,7 +90,7 @@
   });
   async function showTab(tab) {
     if (tab !== 'pages' && !$('#tab-pages').hidden && window.neuroPages && !window.neuroPages.canLeave()) { history.replaceState(null, '', location.pathname + location.search + '#pages'); return; }
-    for (const name of ['articles', 'topics', 'pages', 'status', 'updates']) { $('#tab-' + name).hidden = name !== tab; $(`[data-tab="${name}"]`).setAttribute('aria-pressed', String(name === tab)); }
+    for (const name of ['articles', 'topics', 'pages', 'status', 'updates', 'analytics']) { $('#tab-' + name).hidden = name !== tab; $(`[data-tab="${name}"]`).setAttribute('aria-pressed', String(name === tab)); }
     history.replaceState(null, '', location.pathname + location.search + '#' + tab);
     window.dispatchEvent(new CustomEvent('neuro:admin-tab', {detail:{tab}}));
     if (tab === 'topics') await loadTopics();
@@ -100,7 +100,7 @@
   document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => guarded(button, () => showTab(button.dataset.tab))));
   window.addEventListener('hashchange', () => {
     const tab = location.hash.slice(1);
-    if (csrf && ['articles','topics','pages','status','updates'].includes(tab)) guarded(null, () => showTab(tab));
+    if (csrf && ['articles','topics','pages','status','updates','analytics'].includes(tab)) guarded(null, () => showTab(tab));
   });
   async function loadArticles() {
     const version = ++listVersion;
@@ -292,7 +292,7 @@
         details.append(element('summary', `${source.source} · ${laneNames[source.mode]} · ${source.complete ? 'complete' : `${source.backlog} unfinished / ${source.missing} unstarted queries`}`));
         details.append(element('p', `Coverage before ${source.through ? source.through.slice(0,10) + ' UTC (exclusive)' : 'not started'}. ` + (source.source === 'PubMed' ? `Remaining records in saved PMID lists: ${source.pinned_remaining || 0}. Queries without a saved list are not included in this count.` : 'arXiv uses bounded date windows; remaining records are not pinned.'), 'small'));
         for (const window of (source.windows || [])) {
-          const progress = window.total === null ? (window.since ? `Window in progress · source offset ${window.imported ?? 0} · remaining unknown` : window.completed_at ? `Last window: ${window.last_total ?? 'unknown'} source matches, ${window.last_new ?? 'unknown'} ${source.source === 'PubMed' ? 'new to database' : 'new on final page'}` : 'Not started') : `${window.imported}/${window.total} imported · ${window.remaining} remaining · ${window.new} new to database`;
+          const progress = window.total === null ? (window.since ? `Window in progress · source offset ${window.imported ?? 0} · remaining unknown` : window.completed_at ? `Last window: ${window.last_total ?? 'unknown'} source matches, ${window.last_new ?? 'unknown'} ${source.source === 'PubMed' ? 'new to database' : 'new on final page'}` : 'Not started') : `${window.imported}/${window.total} source matches processed · ${window.remaining} remaining · ${window.new} new to database`;
           details.append(element('p', `${window.topic}: ${window.query}\n${window.since ? `${window.since}–${window.until} UTC · ` : ''}${progress}`, 'small'));
         }
         automaticRoot.append(details);
@@ -315,7 +315,10 @@
       info.append(element('h3', `${status} · ${new Date(run.started_at + 'Z').toLocaleString()}`));
       const ai = run.detail.ai;
       if (ai) info.append(element('p', `${ai.generated} generated · ${ai.failed} failed · ${ai.input_tokens} input / ${ai.output_tokens} output tokens`));
-      for (const source of ['PubMed', 'arXiv', 'PubMed bootstrap', 'arXiv bootstrap', 'PubMed updates', 'arXiv updates']) if (run.detail[source]) info.append(element('p', `${source} (${run.detail[source].mode || 'legacy'}): ${run.detail[source].new} new to database, ${run.detail[source].known ?? Math.max(0,run.detail[source].processed-run.detail[source].new)} already known · ${run.detail[source].processed} source matches processed · ${run.detail[source].backlog_queries || 0} unfinished queries`));
+      for (const source of ['PubMed', 'arXiv', 'PubMed bootstrap', 'arXiv bootstrap', 'PubMed updates', 'arXiv updates']) if (run.detail[source]) {
+        const detail = run.detail[source];
+        info.append(element('p', `${source} (${detail.mode || 'legacy'}): ${detail.new} new to database, ${detail.known ?? Math.max(0,detail.processed-detail.new-(detail.unsupported || 0))} already known · ${detail.processed} source matches processed · ${detail.backlog_queries || 0} unfinished queries${detail.unsupported ? ` · ${detail.unsupported} book records skipped (not supported)` : ''}`));
+      }
       for (const source of ['PubMed', 'arXiv', 'PubMed bootstrap', 'arXiv bootstrap', 'PubMed updates', 'arXiv updates']) for (const issue of (run.detail[source]?.errors || [])) info.append(element('p', source + ' / ' + issue.topic + ' / ' + issue.query + ': ' + issue.error));
       if (ai?.daily_limit_reached) info.append(element('p', 'Processing paused by configured limits; queued content is preserved.'));
       if (ai?.error) info.append(element('p', 'Provider: ' + ai.error));

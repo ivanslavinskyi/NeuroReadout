@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily NeuroReadout backup at 04:45 UTC
+
+[Timer]
+OnCalendar=*-*-* 04:45:00 UTC
+RandomizedDelaySec=120
+Persistent=true
+Unit=neuroreadout-backup.service
+
+[Install]
+WantedBy=timers.target

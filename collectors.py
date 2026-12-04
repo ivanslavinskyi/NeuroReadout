@@ -30,7 +30,7 @@ def collect_queries(db_store, source, limit, fetch_query, http=None, *, mode='up
         http = requests.Session()
         retry = Retry(total=2, backoff_factor=1, status_forcelist=[429, 500, 502, 503, 504], allowed_methods=['GET'])
         http.mount('https://', HTTPAdapter(max_retries=retry))
-    result = dict(new=0, known=0, processed=0, errors=[], backlog_queries=0, narrowed_windows=0, skipped_queries=0, completed_queries=0, mode=mode, windows=[])
+    result = dict(new=0, known=0, processed=0, unsupported=0, errors=[], backlog_queries=0, narrowed_windows=0, skipped_queries=0, completed_queries=0, mode=mode, windows=[])
     try:
         with db_store.session() as db:
             categories = db.query(Category).filter_by(is_active=True).all()
@@ -80,7 +80,8 @@ def collect_queries(db_store, source, limit, fetch_query, http=None, *, mode='up
                             result['narrowed_windows'] += 1
                     result['new'] += page['new']
                     result['processed'] += page['processed']
-                    result['known'] += page['processed'] - page['new']
+                    result['unsupported'] += page.get('unsupported', 0)
+                    result['known'] += page['processed'] - page['new'] - page.get('unsupported', 0)
                     result['completed_queries'] += int(page['complete'])
                     result['backlog_queries'] += int(not page['complete'])
                     with db_store.session() as db:
@@ -97,6 +98,7 @@ def collect_queries(db_store, source, limit, fetch_query, http=None, *, mode='up
                         result['windows'].append(dict(topic=category.name, query=query,
                             since=since.isoformat(), until=until.isoformat(), processed=page['offset'],
                             total=page.get('total'), remaining=max(0,page['total']-page['offset']) if 'total' in page else None,
+                            unsupported=page.get('window_unsupported', page.get('unsupported', 0)),
                             complete=page['complete']))
                         db.commit()
                 except Exception as exc:

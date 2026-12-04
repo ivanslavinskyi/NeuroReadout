@@ -28,8 +28,13 @@ response and saves it in `source_cursors.snapshot`. Metadata pages then use thos
 IDs with EFetch; resuming never applies an offset to changed live search results.
 Imported rows, the next offset and the cumulative new-row count commit together.
 Incomplete EFetch responses leave the saved list and progress intact for retry.
-The watermark advances only after all IDs have been imported. Each stage imports
-at most `SOURCE_LIMIT` records per query per tick; capturing IDs does not call an LLM.
+The catalogue imports journal articles, not Bookshelf chapters: recognized
+`PubmedBookArticle` records are counted as unsupported and shown as skipped books
+in Admin Status. They are not counted as already-known articles. Every requested
+PMID must still be present as an article or an explicitly recognized book record;
+genuinely missing IDs keep the page and cursor unchanged. The watermark advances
+only after all IDs have been accounted for. Each stage processes at most
+`SOURCE_LIMIT` records per query per tick; capturing IDs does not call an LLM.
 The default source limit remains **100**, independently of the 200 model-request cap.
 
 Daily discovery runs before initial catch-up and update stages. Its cursor never

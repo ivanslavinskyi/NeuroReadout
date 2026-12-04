@@ -112,27 +112,41 @@ def fetch_query(db_store, http, query, category_id, limit, since, until, offset,
     ids = snapshot['ids']
     selected = ids[offset:offset+limit]
     records = {}
+    unsupported = set()
     for start in range(0, len(selected), 100):
         chunk = selected[start:start+100]
         time.sleep(.4)
         response = http.get(BASE_URL + 'efetch.fcgi', params=dict(db='pubmed', id=','.join(chunk), retmode='xml'), timeout=60)
         response.raise_for_status()
         parsed = parse_pubmed(response.content)
-        if {r['source_id'] for r in parsed} != set(chunk):
-            raise ValueError('PubMed returned an incomplete record page')
+        parsed_ids = {r['source_id'] for r in parsed}
+        if parsed_ids != set(chunk):
+            # PubMed also returns Bookshelf chapters. Keep article-only ingestion,
+            # but account for their own PMID instead of stalling a frozen page.
+            # References/citations and genuinely missing article IDs do not count.
+            root = ET.fromstring(response.content)
+            book_ids = {node.findtext('./BookDocument/PMID')
+                        for node in root.findall('./PubmedBookArticle')}
+            if (not all(id and id.isdigit() for id in book_ids)
+                    or parsed_ids & book_ids or parsed_ids | book_ids != set(chunk)):
+                raise ValueError('PubMed returned an incomplete record page')
+            unsupported.update(book_ids)
         records.update({r['source_id']: r for r in parsed})
     new = 0
     with db_store.session() as db:
         for id in selected:
-            new += int(upsert_article(db, records[id], category_id, discovery_query=query, discovery_mode=mode))
+            if id not in unsupported:
+                new += int(upsert_article(db, records[id], category_id, discovery_query=query, discovery_mode=mode))
         offset += len(selected)
         snapshot['new'] += new
+        snapshot['unsupported'] = snapshot.get('unsupported', 0) + len(unsupported)
         if snapshot_key:
             cursor = db.get(SourceCursor, snapshot_key)
             cursor.offset, cursor.snapshot = offset, json.dumps(snapshot)
         db.commit()  # Source rows and snapshot progress commit together.
-    return dict(new=new, processed=len(selected), offset=offset, complete=offset>=len(ids),
-                total=len(ids), window_new=snapshot['new'])
+    return dict(new=new, processed=len(selected), unsupported=len(unsupported),
+                offset=offset, complete=offset>=len(ids), total=len(ids),
+                window_new=snapshot['new'], window_unsupported=snapshot['unsupported'])
 
 
 def collect(db_store=database, limit=100, http=None, *, mode='new', due_only=False):

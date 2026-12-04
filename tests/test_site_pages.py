@@ -421,4 +421,4 @@ def test_v9_migration_imports_five_pages_and_preserves_articles_and_edits(store,
         assert db.query(PageHistory).count() == 5
         assert json.loads(db.query(SitePage).filter_by(slug='about').one().draft)['title'] == saved['title']
     with store.engine.connect() as connection:
-        assert connection.exec_driver_sql('PRAGMA user_version').scalar() == 11
+        assert connection.exec_driver_sql('PRAGMA user_version').scalar() == 12
