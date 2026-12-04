@@ -6,22 +6,26 @@ Tag Manager container or pasted JavaScript is not needed. Settings are disabled
 by default and stored in SQLite, so they survive restarts and backups. Stale
 admin tabs cannot overwrite newer settings; reload explicitly after a conflict.
 
-Find the ID in Google Analytics → Admin → Data streams → Web. Turn off
-**Enhanced measurement** in that stream for the intended page-view-only setup:
-Google can otherwise collect additional events (including site-search queries)
-independently of the site's explicit page views.
+Find the ID in Google Analytics → Admin → Data streams → Web. For page-view-only
+tracking, turn off **Enhanced measurement** in that stream. If it remains enabled,
+Google can collect additional events (including site-search queries) independently
+of the site's explicit page views.
 
-No Google script loads until the visitor accepts optional analytics. The choice
-is stored in that browser for at most six months and is specific to the configured
-measurement ID. The compact notice reads “We use cookies and analytics.” with a
-“Got it” button; analytics starts only after that click. Closing the notice does
-not grant consent. The footer's Cookie settings control offers Disable analytics.
+When configured and enabled, Google Analytics starts automatically on public
+pages, with analytics cookies enabled. The compact notice reads “We use cookies
+and analytics.” with a “Got it” button. This is an informational acknowledgement;
+closing it does not start, stop or send another page view. The footer's Cookie
+settings control offers Disable analytics. A saved opt-out prevents the tag from
+loading. Acknowledgement and opt-out are remembered for at most 180 days for this
+measurement ID; after expiry the notice and default tracking return.
 Administration and browser-private Library, Saved searches and Compare pages
 never load the tag. Advertising consent stays denied and ad signals are disabled.
 Explicit page views omit query strings/fragments and use a neutral title/referrer.
+Global and per-tag `send_page_view:false` prevent an automatic initial page view
+from duplicating the explicit one, including newer Google-tag container behavior.
 
-To check the connection, open a public page, accept analytics and inspect GA4
-Realtime. An ad blocker or declining consent can prevent events. Saving an ID
+To check the connection, open a public page and inspect GA4 Realtime. No click on
+Got it is needed. An ad blocker or a saved opt-out can prevent events. Saving an ID
 confirms configuration, not receipt of an event by Google.
 
 The privacy page adds an analytics section while tracking is enabled. User-edited

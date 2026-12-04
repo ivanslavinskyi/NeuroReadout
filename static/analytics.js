@@ -1,4 +1,4 @@
-/* Optional GA4 measurement. No Google resource is loaded before an affirmative choice. */
+/* Optional GA4 measurement with an informational notice and a saved opt-out. */
 (() => {
   'use strict';
   const config = document.getElementById('analytics-config');
@@ -41,20 +41,18 @@
   function saveChoice(choice) {
     const now = Date.now();
     memory = {version:1, measurement_id:measurementId, choice, saved_at:now, expires_at:now + MAX_AGE};
-    let saved = false, readableWithoutGrant = true;
+    let saved = false;
     for (const name of ['localStorage', 'sessionStorage']) {
       try { window[name].setItem(KEY, JSON.stringify(memory)); saved = true; }
       catch {
-        // Quota failures can leave an old grant behind. Remove it before a reload.
+        // Quota failures can leave an old acknowledgement behind. Remove it if possible.
         if (choice === 'declined') {
-          try {
-            window[name].removeItem(KEY);
-            if (decode(window[name].getItem(KEY))?.choice === 'accepted') readableWithoutGrant = false;
-          } catch { readableWithoutGrant = false; }
+          try { window[name].removeItem(KEY); } catch { /* Keep the refusal in memory. */ }
         }
       }
     }
-    return {saved, reloadSafe:saved || readableWithoutGrant};
+    // With tracking on by default, only a saved refusal can keep a reload disabled.
+    return {saved, reloadSafe:saved};
   }
 
   function element(tag, id, text) {
@@ -129,23 +127,21 @@
     }
   }
   function stopAnalytics(reload) {
+    if (started && !window[disableKey]) command('consent', 'update', denied());
     window[disableKey] = true;
-    if (expiryTimer !== null) { clearTimeout(expiryTimer); expiryTimer = null; }
-    if (started) command('consent', 'update', denied());
     clearCookies();
     // A loaded third-party library cannot be unloaded merely by removing its script.
     if (started && reload) window.location.reload();
   }
   function watchExpiry(choice) {
     if (expiryTimer !== null) clearTimeout(expiryTimer);
+    expiryTimer = null;
+    if (!choice) return;
     expiryTimer = setTimeout(() => {
-      const current = readChoice();
-      if (current?.choice === 'accepted') watchExpiry(current);
-      else { stopAnalytics(true); showPanel(); }
+      applyChoice(readChoice(), false);
     }, Math.min(Math.max(1, choice.expires_at - Date.now()), 2147483647));
   }
-  function startAnalytics(choice) {
-    watchExpiry(choice);
+  function startAnalytics() {
     if (started) {
       if (window[disableKey]) {
         window[disableKey] = false;
@@ -162,9 +158,11 @@
       if (['http:', 'https:'].includes(url.protocol)) referrer = url.origin;
     } catch { /* Direct visits have no referrer. */ }
     const page = {page_location:window.location.origin + window.location.pathname, page_referrer:referrer, page_title:'NeuroReadout'};
-    command('consent', 'default', denied());
-    command('consent', 'update', {...denied(), analytics_storage:'granted'});
-    command('set', {allow_google_signals:false, allow_ad_personalization_signals:false, ads_data_redaction:true, url_passthrough:false, ...page});
+    command('consent', 'default', {...denied(), analytics_storage:'granted'});
+    // Set this globally before loading: migrated Google tags may initialize before config.
+    command('set', {send_page_view:false, allow_google_signals:false, allow_ad_personalization_signals:false,
+      ads_data_redaction:true, url_passthrough:false, cookie_path:'/', cookie_expires:MAX_AGE / 1000,
+      cookie_update:false, ...page});
     command('js', new Date());
     command('config', measurementId, {send_page_view:false, allow_google_signals:false,
       allow_ad_personalization_signals:false, cookie_path:'/', cookie_expires:MAX_AGE / 1000,
@@ -174,11 +172,19 @@
     script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(measurementId);
     script.referrerPolicy = 'origin'; document.head.append(script);
   }
+  function applyChoice(choice, reload = true) {
+    if (choice?.choice === 'declined') { hidePanel(); stopAnalytics(reload); }
+    else {
+      startAnalytics();
+      if (choice) hidePanel(); else showPanel();
+    }
+    watchExpiry(choice);
+  }
   accept.addEventListener('click', () => {
-    saveChoice('accepted'); hidePanel(); startAnalytics(memory);
+    saveChoice('accepted'); applyChoice(memory);
   });
   decline.addEventListener('click', () => {
-    const persisted = saveChoice('declined'); hidePanel(); stopAnalytics(persisted.reloadSafe);
+    const persisted = saveChoice('declined'); applyChoice(memory, persisted.reloadSafe);
     if (!persisted.reloadSafe) {
       showPanel();
       status.textContent = 'Analytics is off. This choice could not be saved.'; status.hidden = false;
@@ -195,14 +201,7 @@
       else window.sessionStorage.removeItem(KEY);
       sessionSafe = true;
     } catch { /* Keep the current page disabled if withdrawal cannot survive reload. */ }
-    if (memory?.choice === 'accepted') { hidePanel(); startAnalytics(memory); }
-    else {
-      stopAnalytics(Boolean(memory) || sessionSafe);
-      if (memory) hidePanel(); else showPanel();
-    }
+    applyChoice(memory, Boolean(memory) || sessionSafe);
   });
-  const choice = readChoice();
-  if (choice?.choice === 'accepted') startAnalytics(choice);
-  else if (choice?.choice === 'declined') clearCookies();
-  else showPanel();
+  applyChoice(readChoice());
 })();

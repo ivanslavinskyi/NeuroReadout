@@ -1,12 +1,19 @@
 # NeuroReadout on MainServer
 
-Updated 4 December 2026: active release `/opt/neuroreadout/releases/20261204-analytics`,
+Updated 4 December 2026: active release `/opt/neuroreadout/releases/20261204-analytics-default`,
 schema **12**. Admin → Analytics now stores the GA4 Measurement ID and enabled
-state. It is initially off with no ID. The cookie notice reads “We use cookies
-and analytics.” / “Got it”; the tag loads only after confirmation. See
-[Analytics setup](ANALYTICS.md). Backup, migration, authenticated HTTPS settings
-read and neighbor checks passed. The prior schema-11 snapshot is protected at
+state. New installations start off with no ID. Once enabled, the tag and analytics
+cookies load automatically. “We use cookies and analytics.” / “Got it” is an
+informational notice; Cookie settings retains a visitor opt-out. See
+[Analytics setup](ANALYTICS.md). This frontend update leaves schema and saved
+settings unchanged and restarts only the web service. Its predecessor is retained
+at `/opt/neuroreadout/releases/20261204-analytics`. The prior schema-11 snapshot is protected at
 `/root/neuroreadout-deploy-20261204/pre-schema12.db` for rollback.
+
+The default-tracking change passed 60 JavaScript tests, 12 Analytics API tests
+and eight isolated Chrome scenarios at 390/1440 px. A real Google tag probe
+confirmed one page view before any notice click, 180-day cookies, no duplicate
+view on acknowledgement and working opt-out.
 
 Deployed on 3 December 2026. Application revision:
 `4964fd5977d479fda1de3b3a658ef73bf29715bf`, plus the PubMed Bookshelf handling fix
@@ -20,7 +27,7 @@ release's `release-manifest.json`. The application runtime is Python 3.12.3.
 | Server | MainServer / `UkraineDirektServer`, `91.98.167.23` |
 | Canonical origin | `https://neuroreadout.com` |
 | Service user | `neuroreadout` (system account, no login shell) |
-| Release | `/opt/neuroreadout/releases/20261204-analytics` |
+| Release | `/opt/neuroreadout/releases/20261204-analytics-default` |
 | Active release | `/opt/neuroreadout/current` |
 | Python environment | `/opt/neuroreadout/venv` |
 | Private configuration | `/etc/neuroreadout/app.env`, root:neuroreadout 0640 |

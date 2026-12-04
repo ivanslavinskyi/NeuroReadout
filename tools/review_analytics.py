@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +56,7 @@ def main():
 
     results, errors, console_errors, google_requests, screens, expected_console_errors = [], [], [], [], [], []
     page = None
+    success = False
 
     def passed(name):
         results.append(name)
@@ -104,8 +106,22 @@ def main():
         google_requests.append('BLOCKED ' + route.request.url)
         return route.abort()
 
+    @contextmanager
+    def browser_session():
+        with sync_playwright() as playwright:
+            try:
+                yield playwright
+            except Exception:
+                # Capture before Playwright tears down the live connection.
+                if page is not None:
+                    try:
+                        screenshot(page,'failure')
+                    except Exception:
+                        pass
+                raise
+
     try:
-        with sync_playwright() as p:
+        with browser_session() as p:
             channel = os.getenv('BROWSER_CHANNEL', 'chrome')
             browser = p.chromium.launch(headless=True, **({} if channel == 'chromium' else {'channel': channel}))
             admin_context = browser.new_context(viewport={'width':1440,'height':1000})
@@ -176,26 +192,6 @@ def main():
             page = visitor
             goto(visitor, '/?q=private-search#private-fragment')
             expect(visitor.locator('#analytics-consent')).to_be_visible()
-            assert not google_requests
-            for width in (1440,390):
-                visitor.set_viewport_size({'width':width,'height':900})
-                fits(visitor)
-                screenshot(visitor,f'consent-{width}')
-            expect(visitor.locator('#analytics-accept')).to_have_text('Got it')
-            expect(visitor.locator('#analytics-decline')).to_be_hidden()
-            visitor.locator('#analytics-close').click()
-            expect(visitor.locator('#analytics-consent')).to_be_hidden()
-            assert not google_requests
-            visitor.locator('#analytics-preferences').click()
-            expect(visitor.locator('#analytics-decline')).to_have_text('Disable analytics')
-            visitor.locator('#analytics-decline').click()
-            expect(visitor.locator('#analytics-consent')).to_be_hidden()
-            visitor.reload(wait_until='networkidle')
-            expect(visitor.locator('#analytics-consent')).to_be_hidden()
-            assert not google_requests
-            visitor.locator('#analytics-preferences').click()
-            expect(visitor.locator('#analytics-consent')).to_be_visible()
-            visitor.locator('#analytics-accept').click()
             expect(visitor.locator('html')).to_have_attribute('data-ga-mock-loads','1')
             events = visitor.evaluate('window.dataLayer.map(entry=>Array.from(entry))')
             pageviews = [entry for entry in events if entry[:2] == ['event','page_view']]
@@ -204,28 +200,62 @@ def main():
             assert payload['page_location'] == base + '/'
             assert payload['page_title'] == 'NeuroReadout'
             assert 'private-search' not in json.dumps(events, default=str) and 'private-fragment' not in json.dumps(events, default=str)
+            consent = [entry[2] for entry in events if entry[0] == 'consent']
+            assert consent and consent[-1]['analytics_storage'] == 'granted'
+            assert all(value[key] == 'denied' for value in consent for key in ('ad_storage','ad_user_data','ad_personalization'))
+            configuration = [entry[2] for entry in events if entry[:2] == ['config',MEASUREMENT_ID]]
+            assert len(configuration) == 1 and configuration[0]['send_page_view'] is False
+            global_options = [entry[1] for entry in events if entry[0] == 'set' and isinstance(entry[1],dict)]
+            assert any(options.get('send_page_view') is False for options in global_options)
             assert len(google_requests) == 1 and google_requests[0].endswith('id=' + MEASUREMENT_ID)
-            passed('decline persists with no Google traffic; acceptance loads one mocked tag and one sanitized page view')
+            for width in (1440,390):
+                visitor.set_viewport_size({'width':width,'height':900})
+                fits(visitor)
+                screenshot(visitor,f'notice-{width}')
+            expect(visitor.locator('#analytics-accept')).to_have_text('Got it')
+            expect(visitor.locator('#analytics-decline')).to_be_hidden()
+            visitor.locator('#analytics-accept').click()
+            expect(visitor.locator('#analytics-consent')).to_be_hidden()
+            assert len(google_requests) == 1
+            assert visitor.evaluate("window.dataLayer.filter(entry=>entry[0]==='event' && entry[1]==='page_view').length") == 1
+            assert visitor.evaluate("window['ga-disable-G-TEST123456']") is False
+            passed('enabled public page immediately tracks one sanitized page view; Got it only acknowledges the notice')
 
             visitor.locator('#analytics-preferences').click()
+            visitor.locator('#analytics-close').click()
+            expect(visitor.locator('#analytics-consent')).to_be_hidden()
+            assert len(google_requests) == 1
+            assert visitor.evaluate("window['ga-disable-G-TEST123456']") is False
+            visitor.locator('#analytics-preferences').click()
+            expect(visitor.locator('#analytics-decline')).to_have_text('Disable analytics')
             with visitor.expect_navigation(wait_until='networkidle'):
                 visitor.locator('#analytics-decline').click()
             expect(visitor.locator('#analytics-consent')).to_be_hidden()
+            visitor.reload(wait_until='networkidle')
+            expect(visitor.locator('#analytics-consent')).to_be_hidden()
             assert visitor.evaluate('typeof window.gtag') == 'undefined'
             assert len(google_requests) == 1
-            passed('withdrawal reloads the page with no analytics tag')
+            passed('close does not disable tracking; explicit Cookie settings disable persists across reloads')
 
-            # A previous acceptance must never load analytics in private routes.
             visitor.locator('#analytics-preferences').click()
+            expect(visitor.locator('#analytics-consent')).to_be_visible()
             visitor.locator('#analytics-accept').click()
             expect(visitor.locator('html')).to_have_attribute('data-ga-mock-loads','1')
+            events = visitor.evaluate('window.dataLayer.map(entry=>Array.from(entry))')
+            pageviews = [entry for entry in events if entry[:2] == ['event','page_view']]
+            assert len(pageviews) == 1, events
+            assert len(google_requests) == 2
+            assert visitor.evaluate("window['ga-disable-G-TEST123456']") is False
+            passed('Cookie settings Got it re-enables analytics with one tag and one page view')
+
+            # Enabled analytics must never load on private routes.
             expected_requests = len(google_requests)
             for path in ('/library/','/searches/','/compare/','/admin'):
                 goto(visitor,path)
                 expect(visitor.locator('#analytics-config')).to_have_count(0)
                 assert visitor.evaluate('typeof window.gtag') == 'undefined'
                 assert len(google_requests) == expected_requests
-            passed('remembered acceptance does not load analytics on private pages or administration')
+            passed('enabled analytics does not load on private pages or administration')
 
             # Administrator disabling survives reload and removes public bootstrap.
             page = admin
@@ -244,19 +274,13 @@ def main():
             assert not errors, errors
             assert not console_errors, console_errors
             browser.close()
-    except Exception:
-        if page is not None:
-            try:
-                screenshot(page,'failure')
-            except Exception:
-                pass
-        raise
+            success = True
     finally:
         server.should_exit = True
         thread.join(timeout=10)
         listener.close()
         store.engine.dispose()
-        report = dict(passed=results,page_errors=errors,console_errors=console_errors,
+        report = dict(success=success,mode='default_on_analytics',passed=results,page_errors=errors,console_errors=console_errors,
                       expected_console_errors=expected_console_errors,
                       google_requests_intercepted=google_requests,screenshots=screens,
                       fixture=str(store.path),base=base)

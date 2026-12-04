@@ -24,7 +24,7 @@ The **Forest & Paper** interface uses locally bundled Manrope fonts, the approve
 - Controlled research tags and outcome/follow-up fields from the same model response.
 - Durable bulk updates with exact selection previews, progress, pause/resume/cancel and content-version tracking; selected failures can be retried as a new job with the original history preserved. A separate worker is started explicitly.
 - Six admin sections: Articles, Topics, Pages, Status, Archive updates and Analytics. Identifier search, combined publication/protection filters, paginated job diagnostics, optional edits, regeneration, one-version rollback and reversible hiding.
-- Optional GA4 connection through Admin → Analytics, with visitor consent and exclusions for administration and private browser workspaces. See [Analytics](docs/ANALYTICS.md).
+- Optional GA4 connection through Admin → Analytics, with automatic visitor tracking, an informational cookie notice, a visitor opt-out, and exclusions for administration and private browser workspaces. See [Analytics](docs/ANALYTICS.md).
 - Page management with a locally bundled Tiptap editor, separate drafts and published versions, preview, revision history, reversible trash, navigation settings and image uploads.
 - Revision checks protect article, topic and page edits from stale tabs.
 - Daily arrivals, finite initial catch-up, weekly source updates, frozen PubMed ID lists and a locked publishing tick with bounded parallelism.

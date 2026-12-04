@@ -153,30 +153,52 @@ function harness(options = {}) {
 
 const pageViews = h => h.commands().filter(value => value[0] === 'event' && value[1] === 'page_view');
 const googleScripts = h => h.requests.filter(value => value.startsWith('https://www.googletagmanager.com/gtag/js?'));
+const consentCommands = h => h.commands().filter(value => value[0] === 'consent');
+function assertGranted(h) {
+  const latest = consentCommands(h).at(-1);
+  assert.ok(latest);
+  assert.equal(latest[2].analytics_storage, 'granted');
+  for (const name of ['ad_storage', 'ad_user_data', 'ad_personalization']) assert.equal(latest[2][name], 'denied');
+  assert.equal(h.context['ga-disable-' + ID], false);
+}
 
-test('no Google script or event is emitted before a choice, after closing, or after declining', () => {
+test('analytics starts fully by default; closing the informational notice changes no tracking state', () => {
   const h = harness();
-  assert.equal(googleScripts(h).length, 0);
-  assert.equal(pageViews(h).length, 0);
-  assert.ok(h.get('analytics-consent'));
+  assert.equal(googleScripts(h).length, 1);
+  assert.equal(pageViews(h).length, 1);
+  assertGranted(h);
+  assert.equal(h.get('analytics-consent').hidden, false);
+  assert.equal(h.get('analytics-consent-title').textContent, 'We use cookies and analytics.');
   assert.equal(h.get('analytics-decline').hidden, true);
+  const commands = h.commands();
   h.click('analytics-close');
-  assert.equal(googleScripts(h).length, 0);
-  assert.equal(h.local.has(KEY), false, 'Closing is not consent');
-  assert.equal(h.session.has(KEY), false, 'Closing is not consent');
+  assert.equal(h.get('analytics-consent').hidden, true);
+  assert.equal(h.local.has(KEY), false, 'Closing does not save an acknowledgement');
+  assert.equal(h.session.has(KEY), false, 'Closing does not save an acknowledgement');
+  assert.deepEqual(h.commands(), commands);
+  assertGranted(h);
   h.click('analytics-preferences');
   assert.equal(h.get('analytics-decline').hidden, false);
   h.click('analytics-decline');
-  assert.equal(googleScripts(h).length, 0);
-  assert.equal(pageViews(h).length, 0);
+  assert.equal(h.context['ga-disable-' + ID], true);
+  assert.equal(googleScripts(h).length, 1);
+  assert.equal(pageViews(h).length, 1);
+  assert.equal(h.reloads.length, 1);
   assert.equal(JSON.parse(h.local.get(KEY)).choice, 'declined');
+  const next = harness({local:Object.fromEntries(h.local), session:Object.fromEntries(h.session)});
+  assert.equal(googleScripts(next).length, 0);
+  assert.equal(pageViews(next).length, 0);
 });
 
-test('acceptance inserts one tag and one scrubbed page view even after repeated choices', () => {
+test('Got it only records acknowledgement; repeated clicks never add a tag, consent transition, or page view', () => {
   const h = harness();
+  const before = h.commands();
   h.click('analytics-accept');
+  assert.equal(h.get('analytics-consent').hidden, true);
+  assert.deepEqual(h.commands(), before);
   h.click('analytics-preferences');
   h.click('analytics-accept');
+  assert.deepEqual(h.commands(), before);
   assert.deepEqual(googleScripts(h), ['https://www.googletagmanager.com/gtag/js?id=' + ID]);
   assert.equal(h.document.head.children.find(node => node.src?.startsWith('https://www.googletagmanager.com/')).referrerPolicy, 'origin');
   assert.equal(pageViews(h).length, 1);
@@ -189,24 +211,36 @@ test('acceptance inserts one tag and one scrubbed page view even after repeated 
   assert.equal(config[1], ID); assert.equal(config[2].send_page_view, false);
   assert.equal(config[2].allow_google_signals, false);
   assert.equal(config[2].allow_ad_personalization_signals, false);
-  const updates = h.commands().filter(value => value[0] === 'consent');
+  const global = h.commands().find(value => value[0] === 'set');
+  assert.equal(global[1].send_page_view, false, 'Disable migrated Google tags automatic page views before config');
+  assert.equal(global[1].page_location, payload.page_location);
+  assert.equal(global[1].page_referrer, payload.page_referrer);
+  for (const settings of [global[1], config[2]]) {
+    assert.equal(settings.cookie_path, '/');
+    assert.equal(settings.cookie_expires, MAX_AGE / 1000);
+    assert.equal(settings.cookie_update, false);
+  }
+  assert.ok(h.commands().findIndex(value => value[0] === 'set') < h.commands().findIndex(value => value[0] === 'js'));
+  const updates = consentCommands(h);
+  assert.equal(updates.length, 1);
   assert.equal(updates[0][1], 'default');
-  assert.equal(updates[0][2].analytics_storage, 'denied');
-  const grant = updates.find(value => value[1] === 'update' && value[2].analytics_storage === 'granted');
-  assert.ok(grant);
-  for (const name of ['ad_storage', 'ad_user_data', 'ad_personalization']) assert.equal(grant[2][name], 'denied');
+  assertGranted(h);
   const saved = JSON.parse(h.local.get(KEY));
   assert.equal(saved.choice, 'accepted'); assert.equal(saved.measurement_id, ID);
   assert.equal(saved.version, 1); assert.ok(saved.expires_at - saved.saved_at <= MAX_AGE);
 });
 
-test('valid remembered acceptance starts once while remembered decline remains off', () => {
+test('remembered acknowledgement starts once without a notice while remembered decline stays completely off', () => {
   const accepted = harness({local:{[KEY]:JSON.stringify(consent())}});
   assert.equal(googleScripts(accepted).length, 1);
   assert.equal(pageViews(accepted).length, 1);
+  assertGranted(accepted);
+  assert.equal(accepted.get('analytics-consent').hidden, true);
   const declined = harness({local:{[KEY]:JSON.stringify(consent('declined'))}});
   assert.equal(googleScripts(declined).length, 0);
   assert.equal(pageViews(declined).length, 0);
+  assert.equal(declined.context['ga-disable-' + ID], true);
+  assert.equal(declined.get('analytics-consent').hidden, true);
 });
 
 test('referrers are empty or origin-only and never retain credentials, searches, or fragments', () => {
@@ -220,13 +254,14 @@ test('referrers are empty or origin-only and never retain credentials, searches,
   }
 });
 
-test('malformed, expired, future, excessive-lifetime and wrong-property choices never grant consent', () => {
+test('malformed, expired, future, excessive-lifetime and wrong-property choices use full default tracking and show the notice', () => {
   const invalid = [
     '{broken', 'null', '[]',
     JSON.stringify(consent('accepted', {version:2})),
     JSON.stringify(consent('yes')),
     JSON.stringify(consent('accepted', {measurement_id:'G-OTHER12345'})),
     JSON.stringify(consent('accepted', {expires_at:NOW})),
+    JSON.stringify(consent('declined', {expires_at:NOW})),
     JSON.stringify(consent('accepted', {saved_at:NOW + 60000, expires_at:NOW + MAX_AGE})),
     JSON.stringify(consent('accepted', {expires_at:NOW + MAX_AGE * 2})),
     JSON.stringify(consent('accepted', {saved_at:'yesterday'})),
@@ -236,8 +271,10 @@ test('malformed, expired, future, excessive-lifetime and wrong-property choices 
   ];
   for (const raw of invalid) {
     const h = harness({local:{[KEY]:raw}});
-    assert.equal(googleScripts(h).length, 0, raw);
-    assert.equal(pageViews(h).length, 0, raw);
+    assert.equal(googleScripts(h).length, 1, raw);
+    assert.equal(pageViews(h).length, 1, raw);
+    assertGranted(h);
+    assert.equal(h.get('analytics-consent').hidden, false, raw);
   }
 });
 
@@ -277,6 +314,26 @@ test('memory-only consent can be refused without reload when both storage areas 
   assert.equal(h.reloads.length, 0);
   assert.equal(googleScripts(h).length, 1);
   assert.equal(pageViews(h).length, 1);
+});
+
+test('quota failures keep analytics disabled without reload even when old choices can be removed', () => {
+  for (const previous of [null, JSON.stringify(consent())]) {
+    const stored = previous ? {[KEY]:previous} : {};
+    const h = harness({local:stored, session:stored, faults:{localWrite:true, sessionWrite:true}});
+    h.click('analytics-preferences'); h.click('analytics-decline');
+    assert.equal(h.context['ga-disable-' + ID], true);
+    assert.equal(consentCommands(h).at(-1)[2].analytics_storage, 'denied');
+    assert.equal(h.local.has(KEY), false, 'Quota failure still permits removal');
+    assert.equal(h.session.has(KEY), false, 'Quota failure still permits removal');
+    assert.equal(h.reloads.length, 0, 'Reload with no saved refusal would re-enable default tracking');
+    assert.equal(h.get('analytics-consent').hidden, false);
+    assert.equal(h.get('analytics-status').textContent, 'Analytics is off. This choice could not be saved.');
+    assert.equal(googleScripts(h).length, 1);
+    assert.equal(pageViews(h).length, 1);
+    h.advance(2147483647);
+    assert.equal(h.context['ga-disable-' + ID], true, 'Memory refusal survives timer rescheduling');
+    assert.equal(h.reloads.length, 0);
+  }
 });
 
 test('a newer session refusal overrides an older persistent grant after a quota failure', () => {
@@ -319,16 +376,34 @@ test('invalid configuration never initializes analytics', () => {
   }
 });
 
-test('acceptance expires on an already open page and is not resurrected on reload', () => {
+test('acknowledgement expiry reopens the notice without stopping or restarting analytics', () => {
   const h = harness({local:{[KEY]:JSON.stringify(consent('accepted', {expires_at:NOW + 20}))}});
   assert.equal(googleScripts(h).length, 1);
+  const before = h.commands();
   h.advance(21);
-  assert.equal(h.context['ga-disable-' + ID], true);
-  assert.equal(h.commands().filter(value => value[0] === 'consent').at(-1)[2].analytics_storage, 'denied');
-  assert.equal(h.reloads.length, 1);
+  assertGranted(h);
+  assert.deepEqual(h.commands(), before);
+  assert.equal(h.reloads.length, 0);
   assert.equal(pageViews(h).length, 1);
+  assert.equal(h.get('analytics-consent').hidden, false);
   const next = harness({now:NOW + 21, local:Object.fromEntries(h.local), session:Object.fromEntries(h.session)});
-  assert.equal(googleScripts(next).length, 0);
+  assert.equal(googleScripts(next).length, 1);
+  assert.equal(pageViews(next).length, 1);
+  assertGranted(next);
+  assert.equal(next.get('analytics-consent').hidden, false);
+});
+
+test('a saved disable choice stays off until its expiry, then defaults to full analytics with the notice', () => {
+  const h = harness({local:{[KEY]:JSON.stringify(consent('declined', {expires_at:NOW + 20}))}});
+  assert.equal(googleScripts(h).length, 0);
+  h.advance(19);
+  assert.equal(googleScripts(h).length, 0);
+  h.advance(2);
+  assert.equal(googleScripts(h).length, 1);
+  assert.equal(pageViews(h).length, 1);
+  assertGranted(h);
+  assert.equal(h.reloads.length, 0);
+  assert.equal(h.get('analytics-consent').hidden, false);
 });
 
 test('withdrawal in another tab disables the active tracker and unrelated storage events do nothing', () => {
@@ -342,13 +417,56 @@ test('withdrawal in another tab disables the active tracker and unrelated storag
   assert.equal(pageViews(h).length, 1);
 });
 
-test('clearing consent in another tab revokes an active session grant', () => {
+test('clearing the choice in another tab restores the notice without interrupting default analytics', () => {
   const raw = JSON.stringify(consent());
   const h = harness({local:{[KEY]:raw}, session:{[KEY]:raw}});
+  const before = h.commands();
   h.storageEvent(null);
-  assert.equal(h.context['ga-disable-' + ID], true);
+  assertGranted(h);
   assert.equal(h.session.has(KEY), false);
-  assert.equal(h.reloads.length, 1);
+  assert.deepEqual(h.commands(), before);
+  assert.equal(h.reloads.length, 0);
+  assert.equal(h.get('analytics-consent').hidden, false);
   const next = harness({local:Object.fromEntries(h.local), session:Object.fromEntries(h.session)});
-  assert.equal(googleScripts(next).length, 0);
+  assert.equal(googleScripts(next).length, 1);
+  assertGranted(next);
+});
+
+test('acknowledgement in another tab hides the notice without another page view or consent command', () => {
+  const h = harness();
+  const before = h.commands();
+  h.storageEvent(JSON.stringify(consent()));
+  assertGranted(h);
+  assert.equal(h.get('analytics-consent').hidden, true);
+  assert.deepEqual(h.commands(), before);
+  assert.equal(googleScripts(h).length, 1);
+  assert.equal(pageViews(h).length, 1);
+});
+
+test('a saved opt-out can be re-enabled from Cookie settings and starts exactly once', () => {
+  const h = harness({local:{[KEY]:JSON.stringify(consent('declined'))}});
+  assert.equal(googleScripts(h).length, 0);
+  h.click('analytics-preferences');
+  h.click('analytics-accept');
+  assertGranted(h);
+  assert.equal(googleScripts(h).length, 1);
+  assert.equal(pageViews(h).length, 1);
+  assert.equal(JSON.parse(h.local.get(KEY)).choice, 'accepted');
+  const before = h.commands();
+  h.click('analytics-preferences');
+  h.click('analytics-accept');
+  assert.deepEqual(h.commands(), before);
+});
+
+test('clearing a saved disable choice in another tab starts default analytics and shows the notice', () => {
+  const raw = JSON.stringify(consent('declined'));
+  const h = harness({local:{[KEY]:raw}, session:{[KEY]:raw}});
+  assert.equal(googleScripts(h).length, 0);
+  h.storageEvent(null);
+  assertGranted(h);
+  assert.equal(googleScripts(h).length, 1);
+  assert.equal(pageViews(h).length, 1);
+  assert.equal(h.get('analytics-consent').hidden, false);
+  assert.equal(h.session.has(KEY), false);
+  assert.equal(h.reloads.length, 0);
 });

@@ -55,7 +55,7 @@
         return;
       }
       apply(data);
-      message.textContent = data.enabled ? 'Visitor analytics is enabled for visitors who accept.' : 'Visitor analytics is off.';
+      message.textContent = data.enabled ? 'Visitor analytics runs automatically on public pages.' : 'Visitor analytics is off.';
     } catch (failure) {
       if (version !== requestVersion || !signedIn) return;
       showError(failure.message || 'Could not load analytics settings. Try Reload saved settings.');
@@ -108,7 +108,7 @@
         return;
       }
       apply(data);
-      message.textContent = data.enabled ? 'Settings saved. Visitors can choose whether to accept analytics.' : 'Settings saved. Visitor analytics is off.';
+      message.textContent = data.enabled ? 'Settings saved. Visitor analytics runs automatically on public pages.' : 'Settings saved. Visitor analytics is off.';
     } catch (failure) {
       if (version !== requestVersion || !signedIn) return;
       if (failure.status === 409) {
