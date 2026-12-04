@@ -4,8 +4,8 @@ Updated 4 December 2026: active release `/opt/neuroreadout/releases/20261204-pen
 schema **12**. Status separates pending first summaries for new source arrivals,
 pending archive first summaries and updates to existing content. These disjoint
 counts add up to the former Pending total; each card opens its filtered records.
-The production request allowance is now **10,000 per UTC day**, with **125**
-candidates per tick and the existing concurrency of **4**. The existing-summary
+The production request allowance is now **10,000 per UTC day**, with **500**
+candidates per tick and the application maximum concurrency of **32**. The existing-summary
 allowance remains **10** within the total. No budget counter was reset. The prior
 release remains at `/opt/neuroreadout/releases/20261204-pending`. Status reads one
 SQLite snapshot so totals and pending groups remain consistent while generation
@@ -64,15 +64,38 @@ manually reset or advanced. Run diagnostics show skipped books separately.
 `neuroreadout-web.service` and `neuroreadout-worker.service` start at boot.
 `neuroreadout-publish.timer` runs one bounded publishing tick every 15 minutes.
 The saved production limits are 10,000 requests per UTC day, at most
-10 for existing summaries, 125 candidates per tick, concurrency 4. These are
+10 for existing summaries, 500 candidates per tick, concurrency 32. These are
 request limits, not monetary limits. Do not run a second local scheduler against
 an independent copy of the same catalogue.
 
-The former 25-candidate batch would cap scheduled throughput at 2,400 candidates
-per day even after raising the daily budget. The 125-candidate batch allows the
-10,000-request ceiling to be used; source latency, generation time and failures
-can reduce actual throughput. First summaries for daily arrivals keep their
-priority over archive first summaries; existing-content updates follow both.
+The former 25-candidate batch capped scheduled throughput at 2,400 candidates
+per day. The intermediate 125-candidate batch finished in about seven minutes,
+so raising thread count alone would only increase idle time before the next
+15-minute tick. The current 500-candidate batch lets 32 threads use the existing
+daily allowance sooner, including when textless records consume candidate slots
+without a model request. Actual throughput still depends on source/provider
+latency and failures. First summaries for daily arrivals keep their priority
+over archive first summaries; existing-content updates follow both.
+
+The 4 December afternoon review found 5,052 records imported and 2,658 summaries
+generated over 28 completed cycles (10:46–17:37 UTC). Archive ingestion was faster
+than processing; the provider reported no run-level failures. The request limit
+is a ceiling, not guaranteed daily output. At 10,000 successful summaries/day,
+38,000 waiting first summaries would require about four daily allowances before
+accounting for continued imports. Source search matches remaining in pinned lists
+include known records and overlaps, so they are not an exact future backlog.
+
+This tuning changes saved `automation_config` only; the code release is unchanged.
+The pre/post settings are recorded under `/root/neuroreadout-tuning-20261204-32/`.
+No request counter, source cursor, timer interval or neighboring service changed.
+
+The first 32-thread/500-candidate cycle, number 130, ran 17:52:16–17:56:20 UTC:
+410 summaries saved, 89 `NoUsableSource` failures and one `InvalidSummaryError`.
+It reserved 411 model requests; no provider throttling or timeout was observed.
+Collection added 120 records, while total Pending fell from 38,007 to 37,658.
+Peak memory was 741 MiB within the 1 GiB service limit, with no OOM or restart;
+the public health endpoint and neighboring services remained available. Its
+`partial` result reflects the individual article failures, not a capacity stop.
 
 `neuroreadout-backup.timer` runs daily at **04:45 UTC**, with up to two minutes
 of random delay. The script briefly pauses only NeuroReadout's writers for a
