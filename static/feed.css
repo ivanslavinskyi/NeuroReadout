@@ -1,4 +1,13 @@
 /* Explicit filter application and progressive feed navigation. */
+.feed-filters label {
+  /* WebKit can let a native select's text overflow a grid label. */
+  display:block;
+}
+
+.feed-filters label>select {
+  margin-top:7px;
+}
+
 .search-help {
   grid-column:1/-1;
   margin:8px 0;

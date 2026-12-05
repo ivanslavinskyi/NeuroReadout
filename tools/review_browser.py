@@ -9,6 +9,7 @@ import time
 import uuid
 from dataclasses import replace
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 import uvicorn
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -181,7 +182,7 @@ def review_browsing(page, browser, base, store, topic_id, fits, screenshot, engi
         expect(page.locator('.filter-chip')).to_have_count(5)
         page.locator('[data-filter=method]').click(); page.wait_for_load_state('networkidle')
         assert '/topics/imaging?' in page.url and 'method=' not in page.url and 'order=asc' in page.url
-        expect(page.locator('[name=keyword]')).to_have_value('browsing')
+        expect(page.get_by_role('textbox', name='Keyword text', exact=True)).to_have_value('browsing')
         page.locator('[data-filter=category_id]').click(); page.wait_for_load_state('networkidle')
         assert '/topics/' not in page.url and 'category_id=' not in page.url and 'source=PubMed' in page.url
         page.locator('.active-filters').scroll_into_view_if_needed(); fits(); screenshot('22-active-filters')
@@ -284,14 +285,14 @@ def main():
                 assert page.locator('#search').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)')>=16
                 screenshot('01-feed')
                 page.locator('#search').fill('cognition');page.get_by_role('button',name='Search',exact=True).click()
-                page.wait_for_url(re.compile(r'.*\?q=cognition.*'),wait_until='networkidle')
+                page.wait_for_url(lambda url: parse_qs(urlsplit(url).query).get('q') == ['cognition'],wait_until='networkidle')
                 expect(page.locator('.article-card')).to_have_count(1)
                 page.locator('.article-card h2 a').scroll_into_view_if_needed();old_scroll=page.evaluate('scrollY')
                 page.locator('.article-card h2 a').click();page.go_back(wait_until='networkidle')
                 expect(page.locator('#search')).to_have_value('cognition');expect(page.locator('#search')).to_be_enabled()
                 assert abs(page.evaluate('scrollY')-old_scroll)<25,'Back lost the feed scroll position'
                 page.get_by_role('button',name='Save',exact=True).click()
-                page.locator('.article-card h2 a').click();expect(page.locator('h1')).to_have_text(CONTENT['title']);fits();expect(page.locator('.summary-panel')).to_contain_text('BASED ON A PLAIN-LANGUAGE SUMMARY');screenshot('02-detail')
+                page.locator('.article-card h2 a').click();expect(page.locator('h1')).to_have_text(CONTENT['title']);fits();expect(page.locator('.summary-panel')).to_contain_text('The available source is a plain-language summary.');screenshot('02-detail')
                 page.goto(base+'/library/',wait_until='networkidle');expect(page.locator('#library-grid .article-card')).to_have_count(1);fits()
                 with page.expect_download() as download: page.locator('#export-library').click()
                 assert 'TI  - Original scientific title' in Path(download.value.path()).read_text()
@@ -382,7 +383,10 @@ def main():
                   };
                 }""")
                 page.locator('[data-tab=status]').click()
-                expect(page.locator('#status-metrics .metric')).to_have_count(5,timeout=20000)
+                expect(page.locator('#status-metrics .metric')).to_have_count(4,timeout=20000)
+                expect(page.locator('#pending-metrics .metric')).to_have_count(3)
+                for group in ('new', 'archive', 'updates'):
+                    expect(page.locator(f'[data-pending-group={group}]')).to_have_attribute('href',f'/admin?status=pending&pending_group={group}')
                 expect(page.locator('#status-metrics a').filter(has_text='Public collection')).to_have_attribute('href','/admin?publication=public')
                 expect(page.locator('#update-corpus')).to_contain_text('current',timeout=20000)
                 assert page.evaluate('statusProbe.maximum')==1, 'Overlapping status polls'
@@ -390,7 +394,7 @@ def main():
                 source_detail=page.locator('details[data-source="PubMed-new"]')
                 page.locator('.automation-coverage > summary').click()
                 source_detail.locator('summary').click()
-                expect(source_detail).to_contain_text('1/3 imported · 2 remaining · 1 new to database')
+                expect(source_detail).to_contain_text('1/3 source matches processed · 2 remaining · 1 new to database')
                 fits()
                 page.locator('#refresh-status').click()
                 expect(source_detail).to_have_attribute('open','')
@@ -456,7 +460,7 @@ def main():
                 assert rss_response.status==200 and 'application/rss+xml' in rss_response.headers['content-type']
                 assert 'Mouse memory experiment' not in rss_response.text()
                 screenshot('10-saved-search')
-                page.get_by_role('link',name='Open results',exact=True).click();page.wait_for_url(re.compile('.*q=cognition.*'))
+                page.get_by_role('link',name='Open results',exact=True).click();page.wait_for_url(lambda url: parse_qs(urlsplit(url).query).get('q') == ['cognition'])
                 expect(page.locator('#search')).to_have_value('cognition')
                 page.locator('.article-card .compare-button').click()
                 page.goto(base,wait_until='networkidle');page.locator(f'.compare-button[data-id="{extra_id}"]').click()
