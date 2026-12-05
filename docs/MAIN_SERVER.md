@@ -6,7 +6,7 @@ pending archive first summaries and updates to existing content. These disjoint
 counts add up to the former Pending total; each card opens its filtered records.
 The production request allowance is now **500 per UTC day**, with **500**
 candidates per tick and the application maximum concurrency of **32**. The existing-summary
-allowance remains **10** within the total. No budget counter was reset. The prior
+allowance is **50** within the total. No budget counter was reset. The prior
 release remains at `/opt/neuroreadout/releases/20261204-pending`. Status reads one
 SQLite snapshot so totals and pending groups remain consistent while generation
 and collection continue writing in parallel.
@@ -64,7 +64,7 @@ manually reset or advanced. Run diagnostics show skipped books separately.
 `neuroreadout-web.service` and `neuroreadout-worker.service` start at boot.
 `neuroreadout-publish.timer` runs one bounded publishing tick every 15 minutes.
 The saved production limits are 500 requests per UTC day, at most
-10 for existing summaries, 500 candidates per tick, concurrency 32. These are
+50 for existing summaries, 500 candidates per tick, concurrency 32. These are
 request limits, not monetary limits. Do not run a second local scheduler against
 an independent copy of the same catalogue.
 
@@ -123,6 +123,12 @@ retryable first-summary failures, all without an abstract. These were not
 discarded or marked successful. Already spent requests were retained, so the
 500-request allowance becomes available with the next UTC-day reset. Audit:
 `/root/neuroreadout-tuning-20261205-500/`.
+
+The owner subsequently raised the existing-summary allowance from **10 to 50**
+per UTC day, within the unchanged overall allowance of 500. Concurrency 32,
+batch size 500 and spent counters were preserved. The total daily budget must
+also have room for updates; this does not add 50 requests on top of 500. Audit:
+`/root/neuroreadout-tuning-20261205-updates50/`.
 
 `neuroreadout-backup.timer` runs daily at **04:45 UTC**, with up to two minutes
 of random delay. The script briefly pauses only NeuroReadout's writers for a
