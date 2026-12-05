@@ -4,7 +4,7 @@ Updated 4 December 2026: active release `/opt/neuroreadout/releases/20261204-pen
 schema **12**. Status separates pending first summaries for new source arrivals,
 pending archive first summaries and updates to existing content. These disjoint
 counts add up to the former Pending total; each card opens its filtered records.
-The production request allowance is now **40,000 per UTC day**, with **500**
+The production request allowance is now **500 per UTC day**, with **500**
 candidates per tick and the application maximum concurrency of **32**. The existing-summary
 allowance remains **10** within the total. No budget counter was reset. The prior
 release remains at `/opt/neuroreadout/releases/20261204-pending`. Status reads one
@@ -63,7 +63,7 @@ manually reset or advanced. Run diagnostics show skipped books separately.
 
 `neuroreadout-web.service` and `neuroreadout-worker.service` start at boot.
 `neuroreadout-publish.timer` runs one bounded publishing tick every 15 minutes.
-The saved production limits are 40,000 requests per UTC day, at most
+The saved production limits are 500 requests per UTC day, at most
 10 for existing summaries, 500 candidates per tick, concurrency 32. These are
 request limits, not monetary limits. Do not run a second local scheduler against
 an independent copy of the same catalogue.
@@ -113,6 +113,16 @@ the existing-summary allowance of 10 were preserved; a normal bounded tick
 was started to resume generation. Pre/post settings are recorded under
 `/root/neuroreadout-tuning-20261205-40000/`. This is a saved-settings change;
 the deployed code release and timer interval are unchanged.
+
+Later on 5 December, after the main archive was processed, the owner returned
+the daily allowance to **500**. Concurrency 32, batch size 500 and the existing-
+summary allowance of 10 remain unchanged. The check found no eligible pending
+first summaries: the single Archive entry was an arXiv version covered by its
+ready PubMed counterpart. There were 119 existing-content updates and 190
+retryable first-summary failures, all without an abstract. These were not
+discarded or marked successful. Already spent requests were retained, so the
+500-request allowance becomes available with the next UTC-day reset. Audit:
+`/root/neuroreadout-tuning-20261205-500/`.
 
 `neuroreadout-backup.timer` runs daily at **04:45 UTC**, with up to two minutes
 of random delay. The script briefly pauses only NeuroReadout's writers for a
