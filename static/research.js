@@ -142,12 +142,6 @@
   document.addEventListener('neuro:feed-appended', () => applyView(feed?.dataset.view || savedView()));
   window.addEventListener('storage', event => { if (event.key === viewKey || event.key === null) applyView(savedView()); });
   applyView(savedView());
-  const topics = $('.topic-navigation');
-  if (topics) {
-    const mobile = matchMedia('(max-width: 960px)');
-    const adapt = () => { topics.open = true; };
-    adapt(); mobile.addEventListener('change', adapt);
-  }
   document.addEventListener('neuro:cards', syncComparison);
   window.addEventListener('pageshow', syncComparison);
   window.addEventListener('storage', event => { if (event.key === store.key || event.key === null) renderSearches(); if (event.key === compareKey) syncComparison(); });

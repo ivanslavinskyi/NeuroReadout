@@ -127,14 +127,19 @@ def main():
 
             goto('/?sort_by=id&order=asc&limit=20&offset=40')
             count(20); assert ids() == list(range(41,61))
+            page.locator('#research-explorer > summary').click()
             expect(page.locator('#apply-filters')).to_be_visible()
             assert not page.locator('.facet-filters').evaluate('(element) => element.open')
             old_url = page.url
+            if not page.locator('#research-explorer').evaluate('e => e.open'):
+                page.locator('#research-explorer > summary').click()
             page.locator('#research-filter-form [name=source]').select_option('PubMed')
             assert page.url == old_url and ids() == list(range(41,61))
             page.locator('#apply-filters').click(); page.wait_for_load_state('networkidle')
             count(20); assert ids() == list(range(1,40,2))
             assert query().get('source') == ['PubMed'] and not query().get('offset')
+            if not page.locator('#research-explorer').evaluate('e => e.open'):
+                page.locator('#research-explorer > summary').click()
             page.locator('#research-filter-form [name=order]').select_option('desc')
             page.locator('#apply-filters').click(); page.wait_for_load_state('networkidle')
             assert ids() == list(range(269,230,-2))
@@ -154,6 +159,8 @@ def main():
             # Appending uses the applied query, even when the filter controls have unsaved edits.
             original_url = page.url
             page.evaluate("window.feedAcceptanceMarker = 'same-document'")
+            if not page.locator('#research-explorer').evaluate('e => e.open'):
+                page.locator('#research-explorer > summary').click()
             page.locator('#research-filter-form [name=source]').select_option('arXiv')
             page.locator('[data-feed-view=compact]').click()
             page.evaluate("window.neuroStore.update(s => {s.library['21']={saved:true,read:true};})")
@@ -272,6 +279,7 @@ def main():
             passed('Topic Load more preserves filters and navigates to the next unshown page')
 
             goto('/?sort_by=id&order=asc&limit=20')
+            page.locator('#research-explorer > summary').click()
             for width in (320,390,1440):
                 page.set_viewport_size({'width':width,'height':1000})
                 if not page.locator('.facet-filters').evaluate('(element) => element.open'):
@@ -294,6 +302,7 @@ def main():
             nojs_page.locator('#page-size').select_option('250')
             nojs_page.locator('#page-size-form button[type=submit]').click(); nojs_page.wait_for_load_state('networkidle')
             expect(nojs_page.locator('#feed-grid > .article-card')).to_have_count(250)
+            nojs_page.locator('#research-explorer > summary').click()
             nojs_page.locator('#research-filter-form [name=source]').select_option('PubMed')
             nojs_page.locator('#apply-filters').click(); nojs_page.wait_for_load_state('networkidle')
             expect(nojs_page.locator('#feed-grid > .article-card')).to_have_count(135)

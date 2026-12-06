@@ -17,6 +17,8 @@ class Document(HTMLParser):
     def __init__(self, markup):
         super().__init__()
         self.links = []
+        self.main_links = []
+        self._in_main = False
         self.meta = {}
         self.title = ''
         self.jsonld = []
@@ -25,8 +27,12 @@ class Document(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == 'main':
+            self._in_main = True
         if tag == 'a':
             self.links.append(attrs.get('href'))
+            if self._in_main:
+                self.main_links.append(attrs.get('href'))
         if tag == 'meta':
             self.meta[attrs.get('name', attrs.get('property'))] = attrs.get('content')
         if tag == 'title':
@@ -35,6 +41,8 @@ class Document(HTMLParser):
             self._field = 'jsonld'
 
     def handle_endtag(self, tag):
+        if tag == 'main':
+            self._in_main = False
         if tag in ('title', 'script'):
             self._field = None
 
@@ -135,7 +143,7 @@ def test_detail_and_social_previews_match_visible_source_status_without_rewritin
 def test_detail_preserves_library_actions_and_links_to_permanent_topic(client, published_article):
     response = client.get(f'/articles/{published_article}-imaging-and-cognition')
     page = Document(response.text)
-    assert page.links.count('/topics/imaging') == 2
+    assert page.main_links.count('/topics/imaging') == 2
     assert not any(link and link.startswith('/?category_id=') for link in page.links)
     assert 'data-paper-title=' in response.text
     assert 'Add to collection' in response.text and 'Add note' in response.text

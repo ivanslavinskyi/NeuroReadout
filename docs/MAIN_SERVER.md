@@ -1,6 +1,6 @@
 # NeuroReadout on MainServer
 
-Updated 4 December 2026: active release `/opt/neuroreadout/releases/20261204-pending-v2`,
+Updated 6 December 2026: release `/opt/neuroreadout/releases/20261206-navigation`,
 schema **12**. Status separates pending first summaries for new source arrivals,
 pending archive first summaries and updates to existing content. These disjoint
 counts add up to the former Pending total; each card opens its filtered records.
@@ -10,6 +10,20 @@ allowance is **50** within the total. No budget counter was reset. The prior
 release remains at `/opt/neuroreadout/releases/20261204-pending`. Status reads one
 SQLite snapshot so totals and pending groups remain consistent while generation
 and collection continue writing in parallel.
+
+The 6 December interface release keeps the primary reading navigation visible
+in a sticky header on all screen sizes. Desktop has Topics/About dropdowns and
+a topic sidebar; mobile keeps topics and information pages in its menu. The
+home page uses a factual catalogue heading, compact arrival counts and a
+collapsible search/filter panel. Back to top respects reduced motion and hides
+behind dialogs or notices. The previous release is
+`/opt/neuroreadout/releases/20261205-ci-fix`.
+
+Only the web service needs a restart. No database migration, source cursor,
+budget, worker concurrency or scheduling change is part of this release.
+Local validation: 605 Python tests passed (5 skipped), the complete Chromium
+and WebKit acceptance flows passed, and feed pagination passed all 11 scenarios.
+Follow-up checks covered both themes and the 1039/1040 px navigation breakpoint.
 
 The earlier Analytics update stores the GA4 Measurement ID and enabled
 state. New installations start off with no ID. Once enabled, the tag and analytics
@@ -37,7 +51,7 @@ release's `release-manifest.json`. The application runtime is Python 3.12.3.
 | Server | MainServer / `UkraineDirektServer`, `91.98.167.23` |
 | Canonical origin | `https://neuroreadout.com` |
 | Service user | `neuroreadout` (system account, no login shell) |
-| Release | `/opt/neuroreadout/releases/20261204-pending-v2` |
+| Release | `/opt/neuroreadout/releases/20261206-navigation` |
 | Active release | `/opt/neuroreadout/current` |
 | Python environment | `/opt/neuroreadout/venv` |
 | Private configuration | `/etc/neuroreadout/app.env`, root:neuroreadout 0640 |

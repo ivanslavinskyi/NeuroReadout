@@ -198,6 +198,8 @@ def create_app(settings=None, db_store=None):
         context.setdefault('topic_relation_rules', RELATION_RULES)
         with db_store.session() as page_db:
             context.setdefault('page_navigation', published_pages(page_db, footer_only=True))
+            context.setdefault('navigation_topics', [dict(name=c.name, display_name=c.display_name)
+                               for c in page_db.query(Category).filter(Category.is_active.is_(True)).order_by(Category.id)])
             measurement_id = public_measurement_id(page_db, request.url.path) if name not in ('error.html', 'search_error.html') else None
             context['analytics_measurement_id'] = measurement_id
             request.state.analytics_measurement_id = measurement_id
