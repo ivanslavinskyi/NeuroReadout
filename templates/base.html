@@ -24,7 +24,7 @@
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="header-inner">
-  <a class="brand" href="/" aria-label="NeuroReadout home"><img src="/static/brain-mark.png" width="46" height="46" alt=""><span>Neuro<strong>Readout</strong></span></a>
+  <a class="brand" href="/" aria-label="NeuroReadout home"><img src="/static/brain-mark-46.webp" srcset="/static/brain-mark-46.webp 1x, /static/brain-mark-92.webp 2x, /static/brain-mark-138.webp 3x" width="46" height="46" alt=""><span>Neuro<strong>Readout</strong></span></a>
   {% set path = request.url.path %}
   <nav class="primary-navigation" aria-label="Main navigation"><a tabindex="0" href="/" {% if path == '/' or path.startswith('/topics/') or path.startswith('/articles/') %}aria-current="page"{% endif %}>Research</a><a tabindex="0" href="/library/" {% if path == '/library/' %}aria-current="page"{% endif %}>Library <span id="saved-count" class="count" aria-label="Saved papers">0</span></a><a tabindex="0" href="/searches/" {% if path == '/searches/' %}aria-current="page"{% endif %}>Saved searches</a><a tabindex="0" href="/compare/" id="compare-link" {% if path == '/compare/' %}aria-current="page"{% endif %}>Compare <span id="compare-count" class="count">0</span></a></nav>
   <div class="header-sections">

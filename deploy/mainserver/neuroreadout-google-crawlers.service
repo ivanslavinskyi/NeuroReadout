@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh verified Google crawler ranges for NeuroReadout
+Wants=network-online.target
+After=network-online.target nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /opt/neuroreadout/current/deploy/mainserver/update_google_crawlers.py
+TimeoutStartSec=180
+UMask=0022
+NoNewPrivileges=true
+PrivateTmp=true

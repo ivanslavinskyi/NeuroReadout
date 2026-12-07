@@ -1,5 +1,36 @@
 # NeuroReadout on MainServer
 
+## Google crawler exemptions and header assets
+
+The follow-up crawler policy leaves home, topic landing pages and normal
+pagination outside the catalogue limiter. Only search/filter/nondefault-sort
+requests share the 30/minute allowance. Google's verified common-crawler IP
+ranges are exempt even for filtered results; login limits still apply to all.
+The header loads 2–10 KiB lossless WebP variants instead of the 560 KiB PNG.
+See [Catalogue performance](PERFORMANCE.md) for exact parameter boundaries.
+
+Before installing either current nginx template on a new host, generate its
+required include from Google's official HTTPS feed:
+
+```bash
+python3 -B /opt/neuroreadout/current/deploy/mainserver/update_google_crawlers.py --bootstrap
+```
+
+Bootstrap refuses to overwrite an existing different list. Thereafter, refresh
+with the same command without `--bootstrap`; it validates nginx and reloads only
+when CIDRs change. Install the bundled `neuroreadout-google-crawlers.service` and
+`.timer` in `/etc/systemd/system/`, run `systemctl daemon-reload`, and enable the
+timer with `systemctl enable --now neuroreadout-google-crawlers.timer`. It runs
+daily at 03:15 UTC with up to 15 minutes jitter. Inspect failures with
+`journalctl -u neuroreadout-google-crawlers.service` and verify timer scheduling
+with `systemctl list-timers neuroreadout-google-crawlers.timer`.
+
+The generated include is `/etc/nginx/snippets/neuroreadout-google-crawlers.geo`.
+Failed refreshes retain the last good CIDRs; operators must investigate failures
+so newly added Google IPs do not lose the exemption. Direct client IPs are trusted
+here; introducing a CDN requires explicitly configured trusted proxy ranges.
+Neither `X-Forwarded-For` nor a `Googlebot` User-Agent grants an exemption.
+
 ## 7 December 2026 — catalogue performance release
 
 Active release: `/opt/neuroreadout/releases/20261207-performance-9d979ef`,

@@ -47,17 +47,47 @@ that every unique query executes in constant time.
 
 ## Crawl limits
 
-Both MainServer nginx templates allow 30 catalogue requests per minute per
-client IP, with a burst of 10. The shared bucket covers `/`, `/topics/`, the
-article-list API and `/rss.xml`, independently of query-string variation. Excess
-requests receive HTTP 429. Article detail pages, citation endpoints and assets
-are not in that bucket. Existing login limits remain separate.
+Both MainServer nginx templates allow 30 **filtered catalogue** requests per
+minute per client IP, with a burst of 10. The shared bucket applies only to
+nonempty search/filter parameters (`q`, `keyword`, `source`, `study_design`,
+`study_system`, `method`, `condition`, `category_id`) or nondefault sorting
+(`order` other than `desc`, `sort_by` other than `date`) on `/`, `/topics/{slug}`,
+the article-list API and `/rss.xml`. A topic path overrides `category_id` in the
+application, so that redundant parameter alone does not trigger its limit.
 
-The policy uses client IP, not claimed bot identity. Multiple readers behind a
-shared NAT share the allowance; monitor 429 frequency before tightening it.
+Home, topic landing pages, ordinary `offset`/`limit` pagination, default sort,
+empty filter controls, tracking parameters and unfiltered RSS/API requests do
+not consume the bucket and remain accessible even after it is exhausted.
+Article details, sitemaps, robots, citation endpoints and assets are outside it.
+Excess filtered requests receive HTTP 429; login limits remain separate.
+
+Google common crawlers, including Googlebot, are exempt from this catalogue
+bucket even on filtered URLs. The nginx `geo` lookup uses the actual client IP
+and Google's official `common-crawlers.json` CIDRs, never User-Agent or an
+untrusted forwarded header. This avoids slowing the whole site's Google crawl
+because of 429 responses on filtered URLs. It does not exempt login or bypass
+authentication, and cannot prevent application overload/errors by itself.
+
+`update_google_crawlers.py` updates the dedicated geo include daily through
+`neuroreadout-google-crawlers.timer`. It validates CIDRs, installs atomically,
+runs `nginx -t`, and gracefully reloads only when the list changes. Failed
+downloads leave the last good list intact; failed validation/reload restores it.
+Monitor failed updater units and list age: a stale list can miss newly added IPs.
+Bootstrap the include before installing either template; see [MainServer](MAIN_SERVER.md).
+
+Multiple readers behind a shared NAT still share the filtered-query allowance.
 The current direct-to-nginx deployment supplies the real client address. If a
 CDN is introduced, configure trusted proxy addresses before using these limits.
-No robots.txt, canonical or noindex behavior changes in this release.
+Robots.txt, canonical URLs and the existing `noindex,follow` policy for filtered
+results are unchanged; Google can still fetch those results to read `noindex`.
+
+## Header logo
+
+The shared header uses lossless WebP variants at 46/92/138 pixels with 1x/2x/3x
+`srcset` and explicit 46x46 dimensions. They are 2,164 / 5,500 / 9,626 bytes,
+instead of the 573,903-byte, 1254x1254 PNG. The approved master remains unchanged
+for larger artwork and favicon generation. Rebuild variants with
+`python tools/build_header_logo.py`; no image library is needed at request time.
 
 ## Validation and rollout
 

@@ -18,6 +18,10 @@ certbot certonly --webroot -w /var/lib/neuroreadout-acme \
     --cert-name neuroreadout -d neuroreadout.com -d www.neuroreadout.com \
     --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring
 config=/etc/nginx/sites-available/neuroreadout
+# Both vhost templates require the verified-crawler list before nginx validation.
+if [[ ! -f /etc/nginx/snippets/neuroreadout-google-crawlers.geo ]]; then
+    python3 -B /opt/neuroreadout/current/deploy/mainserver/update_google_crawlers.py --bootstrap
+fi
 previous=$(mktemp /etc/nginx/neuroreadout-before-tls.XXXXXX)
 cp -a "$config" "$previous"
 install -m 644 /opt/neuroreadout/current/deploy/mainserver/nginx-tls.conf "$config"

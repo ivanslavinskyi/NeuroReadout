@@ -22,6 +22,6 @@ def test_active_navigation_and_local_brand_assets(client):
     for route in ['/library/', '/searches/', '/compare/']:
         page=client.get(route); links=Links(); links.feed(page.text)
         assert route in links.current
-        assert '/static/brain-mark.png' in page.text
+        assert '/static/brain-mark-46.webp' in page.text
     for asset in ['theme.js', 'interface.js', 'fonts/manrope.css', 'brain-mark.png', 'icons/search.svg']:
         assert client.get('/static/'+asset).status_code == 200
