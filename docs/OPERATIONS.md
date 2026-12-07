@@ -1,5 +1,8 @@
 # Operations and runbook
 
+For catalogue connection ownership, caching, nginx crawl limits and offline
+performance validation, see [Catalogue performance](PERFORMANCE.md).
+
 NeuroReadout source: [ivanslavinskyi/NeuroReadout](https://github.com/ivanslavinskyi/NeuroReadout).
 The production origin is `https://neuroreadout.com`; development uses loopback.
 For a move from the previous installation, follow [Repository and domain migration](MIGRATION.md) as well as the database upgrade procedure below.

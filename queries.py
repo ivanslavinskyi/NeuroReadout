@@ -105,6 +105,17 @@ def article_count(db, filters, public=True):
     return query.with_entities(func.count(Article.id)).scalar()
 
 
+def articles_by_ids(db, ids):
+    """Hydrate only the requested page, retaining cached order and live visibility."""
+    if not ids:
+        return []
+    rows = db.query(Article).options(joinedload(Article.category),
+        with_expression(Article.catalog_member, literal(True))).filter(
+            Article.id.in_(ids), visibility()).all()
+    by_id = {row.id: row for row in rows}
+    return [by_id[id] for id in ids if id in by_id]
+
+
 def single_line(value):
     return ' '.join(str(value or '').split())
 

@@ -6,7 +6,7 @@ import io
 import json
 import re
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from datetime import date, timedelta
 from typing import Annotated, Literal
 from urllib.parse import urlencode
@@ -31,9 +31,9 @@ from content import ArticleContent, RESEARCH_FIELDS, content_for, public_article
 from seo import article_seo
 from rss import rss_document
 from topic_colors import topic_styles
-from queries import Filters, article_query, article_count, citation, csv_cell
+from queries import Filters, article_query, articles_by_ids, citation, csv_cell
+from catalogue_cache import CatalogueCache, CatalogueBusy
 from search import search_presentations
-from arrival_counts import recent_arrivals
 from catalogue_copy import feed_description
 from feed_seo import feed_metadata
 from site_pages import published_pages, resolve_page
@@ -163,6 +163,8 @@ def create_app(settings=None, db_store=None):
                   docs_url=None, redoc_url=None)
     app.state.settings = settings
     app.state.database = db_store
+    catalogue = CatalogueCache(db_store.session)
+    app.state.catalogue_cache = catalogue
     app.add_middleware(RequestBodyLimit)
     app.mount('/static', StaticFiles(directory=ROOT / 'static'), name='static')
 
@@ -186,7 +188,7 @@ def create_app(settings=None, db_store=None):
         with db_store.session() as db:
             yield db
 
-    def render(request, name, **context):
+    def render(request, name, *, db=None, **context):
         context.setdefault('title', 'NeuroReadout — Neuroscience papers')
         context.setdefault('description', 'PubMed and arXiv records on glioma, neurodegeneration, neuroimaging and epilepsy, with AI-generated summaries and links to original sources.')
         context.setdefault('canonical', settings.site_url + request.url.path)
@@ -196,7 +198,7 @@ def create_app(settings=None, db_store=None):
         context.setdefault('facet_definitions', DEFINITIONS)
         context.setdefault('filter_facets', FILTER_FACETS)
         context.setdefault('topic_relation_rules', RELATION_RULES)
-        with db_store.session() as page_db:
+        with (nullcontext(db) if db is not None else db_store.session()) as page_db:
             context.setdefault('page_navigation', published_pages(page_db, footer_only=True))
             context.setdefault('navigation_topics', [dict(name=c.name, display_name=c.display_name)
                                for c in page_db.query(Category).filter(Category.is_active.is_(True)).order_by(Category.id)])
@@ -206,6 +208,11 @@ def create_app(settings=None, db_store=None):
         return templates.TemplateResponse(request=request, name=name, context=context)
 
     register_page_routes(app, db_store, settings)
+
+    @app.exception_handler(CatalogueBusy)
+    async def catalogue_busy(request, exc):
+        return Response('Catalogue is busy. Please retry shortly.', status_code=503,
+                        headers={'Retry-After': '5', 'Cache-Control': 'no-store'})
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request, exc):
@@ -234,9 +241,11 @@ def create_app(settings=None, db_store=None):
             return response
         return await http_exception_handler(request, exc)
 
-    def categories(db):
-        from topics import collection_counts
-        totals = collection_counts(db)
+    def categories(db, totals=None):
+        if totals is None:
+            # Release any read transaction before waiting for cache admission.
+            db.close()
+            totals = catalogue.topics()
         return [dict(id=c.id, name=c.name, display_name=c.display_name, color=c.color,
                      revision=c.revision,
                      is_active=c.is_active, search_queries=c.search_queries,
@@ -272,9 +281,13 @@ def create_app(settings=None, db_store=None):
             preferred = request.cookies.get('neuro-page-size', '')
             if re.fullmatch(r'[0-9]{1,3}', preferred) and 1 <= int(preferred) <= 250:
                 filters.limit = int(preferred)
-        query = article_query(db, filters)
-        total = article_count(db, filters)
-        rows = query.offset(filters.offset).limit(filters.limit).all()
+        # A topic lookup may already have checked out a connection. Do not keep
+        # it while waiting for the shared cold-query gate.
+        db.close()
+        total, ids = catalogue.page(filters)
+        topic_totals = catalogue.topics()
+        arrivals = catalogue.arrivals() if not topic else None
+        rows = articles_by_ids(db, ids)
         presentations = search_presentations(db, rows, filters)
         cards = [dict(public_article(a), search=presentations.get(a.id)) for a in rows]
         def page_link(offset):
@@ -289,7 +302,7 @@ def create_app(settings=None, db_store=None):
                                     headers={'Cache-Control': 'private, no-cache'})
         title = f'{topic.display_name} — NeuroReadout' if topic else 'NeuroReadout — Neuroscience papers'
         feed_meta = feed_metadata(request.url.path, filters, request.query_params, settings.site_url, title, topic=topic)
-        topic_list = categories(db)
+        topic_list = categories(db, topic_totals)
         active_filters = []
         labels = {'q':'Search', 'keyword':'Keyword text', 'category_id':'Topic', 'source':'Source',
                   'study_design':'Study design', 'study_system':'Study system', 'method':'Method', 'condition':'Condition'}
@@ -313,8 +326,8 @@ def create_app(settings=None, db_store=None):
         page_size_fields = filters.model_dump(exclude={'offset', 'limit'}, exclude_defaults=True, exclude_none=True)
         if topic:
             page_size_fields.pop('category_id', None)
-        response = render(request, 'feed.html', **feed_meta, description=feed_description(topic), topic=topic, filters=filters, total=total,
-                      recent_counts=recent_arrivals(db) if not topic else None,
+        response = render(request, 'feed.html', db=db, **feed_meta, description=feed_description(topic), topic=topic, filters=filters, total=total,
+                      recent_counts=arrivals,
                       active_filters=active_filters,
                       saved_query=saved_query,
                       follow_query=follow_query, follow_name=' · '.join(filter(None, [filters.q or filters.keyword, topic.display_name if topic else next((c['display_name'] for c in topic_list if c['id'] == filters.category_id), ''), filters.source])) or 'All research',
@@ -340,13 +353,13 @@ def create_app(settings=None, db_store=None):
     @app.get('/api/articles')
     @app.get('/api/articles/', include_in_schema=False)
     def articles(filters: Annotated[Filters, Query()], db=Depends(get_db)):
-        query = article_query(db, filters)
-        return dict(total=article_count(db, filters), offset=filters.offset, limit=filters.limit,
-                    results=[public_article(a) for a in query.offset(filters.offset).limit(filters.limit)])
+        total, ids = catalogue.page(filters)
+        return dict(total=total, offset=filters.offset, limit=filters.limit,
+                    results=[public_article(a) for a in articles_by_ids(db, ids)])
 
     @app.get('/api/articles/count-today')
     def count_today(db=Depends(get_db)):
-        return {'count': recent_arrivals(db)['today']}
+        return {'count': catalogue.arrivals()['today']}
 
     @app.get('/api/categories')
     def public_categories(db=Depends(get_db)):
@@ -361,14 +374,15 @@ def create_app(settings=None, db_store=None):
         # Subscription filters never freeze a reader on a particular page or old-first sort.
         filters.offset = 0; filters.limit = 50; filters.order = 'desc'; filters.sort_by = 'id'
         params = filters.model_dump(include=FOLLOW_FIELDS, exclude_defaults=True, exclude_none=True)
-        rows = article_query(db, filters).filter(func.length(func.trim(Article.summary)) > 0).limit(50).all()
+        _, ids = catalogue.page(filters, summary_only=True)
+        rows = articles_by_ids(db, ids)
         topic = db.get(Category, filters.category_id) if filters.category_id else None
         label = ' · '.join(filter(None, [filters.q or filters.keyword, topic.display_name if topic else '', filters.source])) or 'Latest research'
         return Response(rss_document(rows, settings.site_url, urlencode(params), label), media_type='application/rss+xml', headers={'X-Robots-Tag': 'noindex'})
 
     @app.get('/searches/', response_class=HTMLResponse)
     def saved_searches(request: Request, db=Depends(get_db)):
-        return render(request, 'searches.html', title='Saved searches — NeuroReadout', noindex=True,
+        return render(request, 'searches.html', db=db, title='Saved searches — NeuroReadout', noindex=True,
                       search_topics=db.query(Category).order_by(Category.display_name).all())
 
     @app.get('/compare/', response_class=HTMLResponse)
@@ -378,7 +392,7 @@ def create_app(settings=None, db_store=None):
             raise HTTPException(422, 'Select up to four valid article IDs')
         selected = list(dict.fromkeys(map(int, values)))
         rows = {a.id: a for a in article_query(db, Filters()).filter(Article.id.in_(selected)).all()}
-        return render(request, 'compare.html', title='Compare research — NeuroReadout', noindex=True,
+        return render(request, 'compare.html', db=db, title='Compare research — NeuroReadout', noindex=True,
                       papers=[public_article(rows[id]) for id in selected if id in rows], unavailable=len(selected)-len(rows),
                       unavailable_ids=[id for id in selected if id not in rows])
 
@@ -395,7 +409,7 @@ def create_app(settings=None, db_store=None):
         data = public_article(article)
         from work_identity import related_versions
         versions = [dict(title=row.title, source=row.source, path=path_for(row)) for row in related_versions(db, article)]
-        return render(request, 'article.html', article=data, **article_seo(article, settings.site_url, data=data),
+        return render(request, 'article.html', db=db, article=data, **article_seo(article, settings.site_url, data=data),
                       citation=citation(article), noindex=not indexable(article), versions=versions)
 
     @app.get('/articles/{article_id}', include_in_schema=False)
@@ -854,7 +868,7 @@ def create_app(settings=None, db_store=None):
         if redirect:
             return RedirectResponse('/' + row.published_slug + '/', status_code=301)
         snapshot = json.loads(row.published)
-        return render(request, 'page.html', page=page, heading=snapshot['title'],
+        return render(request, 'page.html', db=db, page=page, heading=snapshot['title'],
                       body_html=render_document(snapshot['document']),
                       title=snapshot['title'] + ' — NeuroReadout', description=snapshot['description'])
 

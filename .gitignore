@@ -30,6 +30,7 @@ venv/
 *.pdf
 
 # Local Russian audit and planning artifacts
+/docs/PERFORMANCE_PLAN_RU.md
 docs/*_RU.md
 docs/*audit*.json
 tools/audit_*.py
