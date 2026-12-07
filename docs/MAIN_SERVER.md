@@ -1,5 +1,56 @@
 # NeuroReadout on MainServer
 
+## 7 December 2026 — crawl policy and logo follow-up
+
+Active release: `/opt/neuroreadout/releases/20261207-crawl-logo-a74bbf5`,
+application commit `a74bbf5c6f5351a18d9c85386af3542f1450b2a7`.
+Activated at 11:53 UTC (12:53 Europe/Zurich), after all three GitHub CI jobs passed.
+Schema remains 12. Only the web process restarted; the worker kept PID 3821513.
+Both vhost templates passed validation against the host configuration before
+activation, and nginx was gracefully reloaded. The first crawler-list refresh
+succeeded; the daily timer is enabled with 317 validated Google CIDRs.
+
+Local acceptance: 630 Python tests passed, six skipped (including the Linux-only
+nginx integration on Windows). The isolated real-nginx integration passed for
+both templates, including unlimited landing pages/pagination, filtered-request
+throttling, IPv4/IPv6 Google exemption and rejected User-Agent spoofing. Chromium
+passed; WebKit passed on retry after one transient admin-fetch/navigation error.
+Linux, Windows and complete browser CI then passed on the deployed commit.
+
+Public HTML checks confirmed HTTP 200, server-rendered article links, correct
+canonical and absence of noindex on home, all four topics and ordinary pagination.
+Filtered results retain noindex,follow. Robots.txt is unchanged and the sitemap
+contains home and all topics. All three WebP asset hashes match the Git archive.
+Twenty paced HTTPS probes returned 200; repeated TTFB medians were 0.440 s for
+home and 0.153–0.210 s for topics. These are a short live sample, not a guarantee.
+
+Fresh mobile PageSpeed runs at 12:54–12:55 Europe/Zurich:
+
+| Page / report | Performance | LCP | TBT | Speed Index |
+|---|---:|---:|---:|---:|
+| [Home](https://pagespeed.web.dev/analysis/https-neuroreadout-com/nwy6ydd3ua0t8y5i0dogja?form_factor=mobile) | 99 | 1.2 s | 90 ms | 2.4 s |
+| [Glioma](https://pagespeed.web.dev/analysis/https-neuroreadout-com-topics-glioma/y7q6bftlqr7enyyyygwwtm?form_factor=mobile) | 100 | 1.2 s | 50 ms | 1.2 s |
+| [Neurodegenerative](https://pagespeed.web.dev/analysis/https-neuroreadout-com-topics-neurodegenerative/4anfe6b444vplfq9zzjn6g?form_factor=mobile) | 100 | 1.2 s | 30 ms | 1.2 s |
+| [Neuroimaging](https://pagespeed.web.dev/analysis/https-neuroreadout-com-topics-neuroimaging/shshrr3n22qgvqx28ksuop?form_factor=mobile) | 97 | 1.4 s | 60 ms | 4.4 s |
+| [Epilepsy](https://pagespeed.web.dev/analysis/https-neuroreadout-com-topics-epilepsy/3ekcl09sym0who1vqqlbci?form_factor=mobile) | 100 | 1.2 s | 40 ms | 1.2 s |
+
+Accessibility, Best Practices and SEO were 100 on all five. The 560 KiB image
+delivery warning disappeared. These are individual lab runs; CrUX has no data.
+
+From 11:53:22 through 11:56:33 UTC, verified common Google crawlers received
+107 HTTP 200s and seven 301s. Googlebot specifically received 19 HTTP 200s from
+five verified IPs, including search URLs; no Google 429/503 responses occurred.
+No server 5xx responses occurred in that interval. Twelve 429 responses remained
+for other clients' filtered requests. This checks crawl access, not Search Console
+index inclusion or a long-term availability guarantee.
+
+Archive hashes, pre-release SQLite snapshot, old vhost and deployment/smoke/log
+evidence are under `/root/neuroreadout-deploy-20261207-crawl-logo/`. The prior
+release `/opt/neuroreadout/releases/20261207-performance-9d979ef` is retained.
+For rollback, disable the new crawler timer, restore that release symlink and
+the saved vhost, validate/reload nginx and restart only the web service. No
+database migration or restore is needed. The unused geo include may remain.
+
 ## Google crawler exemptions and header assets
 
 The follow-up crawler policy leaves home, topic landing pages and normal
@@ -33,7 +84,7 @@ Neither `X-Forwarded-For` nor a `Googlebot` User-Agent grants an exemption.
 
 ## 7 December 2026 — catalogue performance release
 
-Active release: `/opt/neuroreadout/releases/20261207-performance-9d979ef`,
+Release at that rollout: `/opt/neuroreadout/releases/20261207-performance-9d979ef`,
 application commit `9d979ef493804de4fd243cb59ffb091f08b844e3`.
 Activated at 11:19 UTC (12:19 Europe/Zurich). Schema remains **12**.
 Only the web service was restarted; nginx was validated and gracefully reloaded.
@@ -128,7 +179,7 @@ release's `release-manifest.json`. The application runtime is Python 3.12.3.
 | Server | MainServer / `UkraineDirektServer`, `91.98.167.23` |
 | Canonical origin | `https://neuroreadout.com` |
 | Service user | `neuroreadout` (system account, no login shell) |
-| Release | `/opt/neuroreadout/releases/20261207-performance-9d979ef` |
+| Release | `/opt/neuroreadout/releases/20261207-crawl-logo-a74bbf5` |
 | Active release | `/opt/neuroreadout/current` |
 | Python environment | `/opt/neuroreadout/venv` |
 | Private configuration | `/etc/neuroreadout/app.env`, root:neuroreadout 0640 |
