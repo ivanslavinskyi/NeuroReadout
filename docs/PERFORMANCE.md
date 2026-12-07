@@ -106,3 +106,13 @@ queries 0.024 seconds. Warm complete HTML responses for home and four topics
 took 27–30 ms. Eighteen requests with six concurrent clients all returned 200,
 in 112–247 ms. These are local ASGI/server measurements, not network TTFB or
 production/mobile scores; cold catalogue work remains material.
+
+## Production acceptance, 7 December 2026
+
+Commit `9d979ef` was activated at 11:19 UTC after all three CI jobs passed.
+Public HTTPS probes measured home TTFB falling from 4.377 s to a repeat median
+of 0.177 s, and topic medians of 0.165–0.210 s versus 4.082–6.231 s before.
+First observed responses after activation were 1.271–1.558 s. All 20 probes
+returned 200. See [MainServer](MAIN_SERVER.md) for the full table, methodology,
+backup location and rollback. Production traffic may warm or invalidate caches;
+these measurements do not replace a fresh mobile PageSpeed run.

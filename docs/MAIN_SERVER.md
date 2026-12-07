@@ -1,5 +1,51 @@
 # NeuroReadout on MainServer
 
+## 7 December 2026 — catalogue performance release
+
+Active release: `/opt/neuroreadout/releases/20261207-performance-9d979ef`,
+application commit `9d979ef493804de4fd243cb59ffb091f08b844e3`.
+Activated at 11:19 UTC (12:19 Europe/Zurich). Schema remains **12**.
+Only the web service was restarted; nginx was validated and gracefully reloaded.
+The worker retained its PID/start time, and other application services were unchanged.
+
+The release removes nested web database checkouts, caches bounded ordered IDs
+and shared counters with transactional revision invalidation, and hydrates only
+the selected page. The nginx vhost limits catalogue requests per IP to 30/minute
+with a burst of 10. See [Catalogue performance](PERFORMANCE.md) for boundaries.
+
+Public HTTPS time to first byte, measured from the same client immediately before
+and after switching (seconds):
+
+| Page | Before | First after switch | Median of 3 repeats |
+|---|---:|---:|---:|
+| Home | 4.377 | 1.271 | 0.177 |
+| Glioma | 4.082 | 1.411 | 0.165 |
+| Neurodegenerative | 5.476 | 1.558 | 0.188 |
+| Neuroimaging | 5.240 | 1.382 | 0.210 |
+| Epilepsy | 6.231 | 1.320 | 0.168 |
+
+All 20 after-release probes returned HTTP 200. Probes were sequential and paced
+at least 2.1 seconds apart. First-after-switch is not a guaranteed cold-cache
+measurement because ordinary production traffic continues. These are HTTP
+server-response measurements, not mobile Lighthouse scores. Search, article,
+categories, RSS, topic CSS, About and unauthenticated admin protection passed.
+
+During the first two minutes after activation, nginx recorded 142 HTTP 200s,
+12 deliberate HTTP 429s on catalogue/RSS routes and one redirect. There were no
+500/502/503/504 responses and no application/pool errors in that observation
+window. The web process had no restarts and used about 119 MiB. The short window
+confirms initial recovery, not a long-term traffic or availability guarantee.
+
+GitHub Actions passed Linux/Windows tests and Chromium/WebKit browser acceptance
+for the application commit before activation. All 288 archive files matched
+their manifest. The consistent pre-release SQLite snapshot and prior nginx
+vhost are protected under `/root/neuroreadout-deploy-20261207-performance/`.
+The previous release `/opt/neuroreadout/releases/20261206-navigation` is retained.
+Rollback requires restoring that release symlink and saved vhost, testing/reloading
+nginx and restarting only the web service; no schema rollback is necessary.
+
+## Earlier release history
+
 Updated 6 December 2026: release `/opt/neuroreadout/releases/20261206-navigation`,
 schema **12**. Status separates pending first summaries for new source arrivals,
 pending archive first summaries and updates to existing content. These disjoint
@@ -51,7 +97,7 @@ release's `release-manifest.json`. The application runtime is Python 3.12.3.
 | Server | MainServer / `UkraineDirektServer`, `91.98.167.23` |
 | Canonical origin | `https://neuroreadout.com` |
 | Service user | `neuroreadout` (system account, no login shell) |
-| Release | `/opt/neuroreadout/releases/20261206-navigation` |
+| Release | `/opt/neuroreadout/releases/20261207-performance-9d979ef` |
 | Active release | `/opt/neuroreadout/current` |
 | Python environment | `/opt/neuroreadout/venv` |
 | Private configuration | `/etc/neuroreadout/app.env`, root:neuroreadout 0640 |
