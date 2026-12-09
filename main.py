@@ -458,6 +458,11 @@ def create_app(settings=None, db_store=None):
         from sitemap import serve_sitemap
         return serve_sitemap(db_store, settings)
 
+    @app.get('/sitemap-catalogue-{chunk}.xml')
+    def stable_sitemap_chunk(chunk: int):
+        from sitemap import serve_sitemap
+        return serve_sitemap(db_store, settings, chunk=chunk)
+
     @app.get('/sitemap-{generation}-{chunk}.xml')
     def sitemap_chunk(generation: str, chunk: int):
         from sitemap import serve_sitemap

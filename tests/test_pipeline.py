@@ -112,6 +112,9 @@ def test_sitemap_keeps_previous_snapshot_on_failure(store, client, article, monk
     settings = client.app.state.settings
     build_sitemaps(store, settings)
     previous = (settings.sitemap_dir/'sitemap.xml').read_bytes()
+    with store.session() as db:
+        db.add(Category(name='new-map-topic', display_name='New map topic'))
+        db.commit()
     def fail(*args): raise OSError('Simulated disk failure')
     monkeypatch.setattr('sitemap.os.replace', fail)
     with pytest.raises(OSError): build_sitemaps(store, settings)

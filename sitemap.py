@@ -1,4 +1,4 @@
-"""Publish versioned, immutable sitemap files guarded by a durable DB revision."""
+"""Serve stable sitemap URLs backed by atomically published immutable files."""
 import os
 import logging
 import re
@@ -11,7 +11,7 @@ from config import Settings
 from content import path_for
 from database import Article, Category, database
 from locking import pipeline_lock
-from sitemap_state import ensure_origin, policy_signature, status
+from sitemap_state import ensure_origin, policy_signature, published_files_present, status
 from timeutils import utcnow
 from topics import visibility
 
@@ -56,16 +56,26 @@ def _write_chunk(folder, generation, number, items, origin):
 
 
 def build_sitemaps(db_store=database, settings=None):
-    """Return chunk count; zero means a concurrent edit superseded this snapshot.
+    """Return published chunk count, reusing unchanged complete publications.
 
     The separate OS lock serializes admin, CLI, bulk and retry callers. Only the
     short final transaction blocks writers; a changing corpus keeps its durable
-    request and is never exposed through an obsolete generation.
+    request. Zero means a concurrent edit superseded the candidate snapshot.
     """
     settings = settings or Settings.from_env()
     with pipeline_lock(db_store.path.with_suffix('.sitemap.lock')):
         ensure_origin(db_store, settings)
         try:
+            # Check under a short write transaction so a concurrent public edit
+            # cannot be accidentally marked settled by an otherwise idle job.
+            with db_store.session() as db:
+                db.connection().exec_driver_sql('BEGIN IMMEDIATE')
+                current = status(db, settings)
+                if current['ready'] and published_files_present(current, settings):
+                    _settle_jobs(db)
+                    db.execute(text('UPDATE sitemap_state SET last_error=NULL WHERE id=1'))
+                    db.commit()
+                    return current['chunk_count']
             return _build_locked(db_store, settings)
         except Exception as exc:
             with db_store.session() as db:
@@ -73,6 +83,12 @@ def build_sitemaps(db_store=database, settings=None):
                            dict(error=type(exc).__name__))
                 db.commit()
             raise
+
+
+def _settle_jobs(db):
+    db.execute(text('''UPDATE update_jobs SET sitemap_dirty=0, sitemap_error=NULL,
+        sitemap_at=:now WHERE sitemap_dirty=1 OR sitemap_error IS NOT NULL'''),
+        dict(now=utcnow().isoformat(sep=' ')))
 
 
 def _build_locked(db_store, settings):
@@ -102,7 +118,9 @@ def _build_locked(db_store, settings):
         if batch:
             filenames.append(_write_chunk(folder, generation, len(filenames), batch, settings.site_url))
     index = Element('sitemapindex', xmlns=NS)
-    for filename in ['sitemap-pages.xml', *filenames]:
+    # Public names never include the storage generation. A crawler can read this
+    # index now and fetch its children days later, after any number of rebuilds.
+    for filename in ['sitemap-pages.xml', *[f'sitemap-catalogue-{i}.xml' for i in range(len(filenames))]]:
         item = SubElement(index, 'sitemap')
         SubElement(item, 'loc').text = settings.site_url + '/' + filename
     encoded = tostring(index, encoding='utf-8', xml_declaration=True)
@@ -128,10 +146,10 @@ def _build_locked(db_store, settings):
                  count=len(filenames), now=utcnow().isoformat(sep=' ')))
         # Independent web retries also settle legacy job diagnostics. The global
         # revision guard proves all committed public changes are in this snapshot.
-        db.execute(text('''UPDATE update_jobs SET sitemap_dirty=0, sitemap_error=NULL,
-            sitemap_at=:now WHERE sitemap_dirty=1 OR sitemap_error IS NOT NULL'''), dict(now=utcnow().isoformat(sep=' ')))
+        _settle_jobs(db)
         db.commit()
-    # Retention is for operational rollback only. HTTP rejects historical files.
+    # Public legacy URLs resolve to current chunks, independent of old files.
+    # Retention is only for operational rollback and in-flight readers.
     cutoff = datetime.now().timestamp() - 7 * 86400
     for pattern in ('sitemap-*-*.xml', 'index-*.xml', 'index-*.tmp'):
         for path in folder.glob(pattern):
@@ -144,23 +162,31 @@ def _build_locked(db_store, settings):
 
 
 def serve_sitemap(db_store, settings, generation=None, chunk=None):
-    """Only fresh current generations are public; historical URLs are gone."""
+    """Stable and legacy URLs read the latest complete publication.
+
+    Keep serving the last complete snapshot while its replacement is pending or
+    fails. An origin/policy change still requires a compatible publication.
+    Historical URLs alias current data, never resurrecting old article lists.
+    """
     from fastapi import HTTPException
     if generation is not None and (not re.fullmatch('[0-9a-f]{32}', generation)
                                    or chunk is None or not 0 <= chunk <= 10000):
         raise HTTPException(404, 'Sitemap not found')
     with db_store.session() as db:
         data = status(db, settings)
-    if generation is not None and generation != data['generation']:
-        raise HTTPException(410, 'This sitemap generation is no longer available')
-    if not data['ready']:
-        raise HTTPException(503, 'Sitemap update is pending', headers={'Retry-After': '30'})
-    if generation is None:
+    if not (data['generation'] and data['origin_matches'] and data['policy_matches']):
+        raise HTTPException(503, 'Sitemap is being prepared', headers={'Retry-After': '30'})
+    if chunk is None:
         path = settings.sitemap_dir / f"index-{data['generation']}.xml"
-    elif chunk is None or not 0 <= chunk < data['chunk_count']:
-        raise HTTPException(404, 'Sitemap chunk not found')
+    elif not 0 <= chunk <= 10000:
+        raise HTTPException(404, 'Sitemap not found')
+    elif chunk >= data['chunk_count']:
+        # A crawler may still hold an index from before the catalogue shrank.
+        # An empty valid map retires that slice without a fetch error.
+        payload = tostring(Element('urlset', xmlns=NS), encoding='utf-8', xml_declaration=True)
+        return SitemapResponse(payload, media_type='application/xml', headers={'Cache-Control': 'no-cache'})
     else:
-        path = settings.sitemap_dir / f'sitemap-{generation}-{chunk}.xml'
+        path = settings.sitemap_dir / f"sitemap-{data['generation']}-{chunk}.xml"
     try:
         payload = path.read_bytes()
     except FileNotFoundError:
@@ -169,4 +195,4 @@ def serve_sitemap(db_store, settings, generation=None, chunk=None):
 
 
 if __name__ == '__main__':
-    print(f'Built {build_sitemaps()} sitemap chunks')
+    print(f'Sitemap publication ready: {build_sitemaps()} chunks (unchanged publications are reused)')

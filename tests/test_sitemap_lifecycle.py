@@ -47,7 +47,7 @@ def assert_http(status_code, function, *args):
     assert error.value.status_code == status_code
 
 
-def test_current_generation_only_and_origin_change(store, published_article, maps):
+def test_legacy_aliases_follow_current_publication_and_origin_change(store, published_article, maps):
     sitemap.build_sitemaps(store, maps)
     first = read_state(store, maps)
     assert first['ready'] and len(article_urls(store, maps)) == 1
@@ -55,12 +55,14 @@ def test_current_generation_only_and_origin_change(store, published_article, map
     with store.session() as db:
         db.get(Article, published_article).is_hidden = True
         db.commit()
-    assert_http(503, sitemap.serve_sitemap, store, maps)
-    assert_http(503, sitemap.serve_sitemap, store, maps, first['generation'], 1)
+    assert sitemap.serve_sitemap(store, maps).status_code == 200
+    assert sitemap.serve_sitemap(store, maps, first['generation'], 1).status_code == 200
     assert retry_pending(store, maps)
     assert article_urls(store, maps) == []
     assert (maps.sitemap_dir / f"sitemap-{first['generation']}-1.xml").is_file()
-    assert_http(410, sitemap.serve_sitemap, store, maps, first['generation'], 1)
+    retired = sitemap.serve_sitemap(store, maps, first['generation'], 1)
+    assert retired.status_code == 200
+    assert ET.fromstring(retired.body).findall('.//{*}loc') == []
     changed = replace(maps, site_url='https://new.example')
     assert_http(503, sitemap.serve_sitemap, store, changed)
     ensure_origin(store, changed)
@@ -179,6 +181,9 @@ def test_independent_raw_doi_edit_and_out_of_scope_classification(store, publish
 def test_intervening_commit_never_publishes_obsolete_snapshot(store, published_article, maps, monkeypatch):
     sitemap.build_sitemaps(store, maps)
     previous = read_state(store)
+    with store.session() as db:
+        db.get(Article, published_article).summary = 'A change that requires a rebuild.'
+        db.commit()
     write_chunk = sitemap._write_chunk
     def write_and_change(*args):
         result = write_chunk(*args)
@@ -193,7 +198,7 @@ def test_intervening_commit_never_publishes_obsolete_snapshot(store, published_a
     assert sitemap.build_sitemaps(store, maps) == 0
     assert read_state(store)['generation'] == previous['generation']
     assert read_state(store)['pending']
-    assert_http(503, sitemap.serve_sitemap, store, maps)
+    assert sitemap.serve_sitemap(store, maps).status_code == 200
     monkeypatch.setattr(sitemap, '_write_chunk', write_chunk)
     assert retry_pending(store, maps)
     assert article_urls(store, maps) == []
@@ -227,7 +232,7 @@ def test_failed_publication_survives_reopen_and_retry(store, published_article, 
     assert read_state(store)['last_error'] == 'OSError'
     assert read_state(store)['generation'] == before['generation']
     assert (maps.sitemap_dir/'sitemap.xml').read_bytes() == before_index
-    assert_http(503, sitemap.serve_sitemap, store, maps)
+    assert sitemap.serve_sitemap(store, maps).body == before_index
     reopened = Database(store.path)
     try:
         assert read_state(reopened)['pending']
@@ -326,3 +331,75 @@ def test_publication_policy_change_invalidates_previous_generation(store, publis
     assert read_state(store)['pending']
     sitemap.build_sitemaps(store, maps)
     assert read_state(store)['ready'] and read_state(store)['generation'] != previous
+
+
+def test_unchanged_calls_keep_generation_files_and_timestamps(store, published_article, maps, monkeypatch):
+    count = sitemap.build_sitemaps(store, maps)
+    before = read_state(store)
+    files = {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in maps.sitemap_dir.iterdir()}
+    def unexpected_write(*args):
+        pytest.fail('An unchanged catalogue must not write sitemap chunks')
+    monkeypatch.setattr(sitemap, '_write_chunk', unexpected_write)
+    for _ in range(3):
+        assert sitemap.build_sitemaps(store, maps) == count
+    assert not retry_pending(store, maps)
+    after = read_state(store)
+    for key in ('generation', 'last_attempt_at', 'last_success_at', 'published_revision'):
+        assert after[key] == before[key]
+    assert {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in maps.sitemap_dir.iterdir()} == files
+
+
+def test_delayed_crawler_reads_stable_and_legacy_urls_after_rebuild(client, store, published_article):
+    settings = client.app.state.settings
+    sitemap.build_sitemaps(store, settings)
+    first = read_state(store)
+    index = client.get('/sitemap.xml').content
+    children = [n.text for n in ET.fromstring(index).findall('.//{*}loc')]
+    assert children == [settings.site_url + '/sitemap-pages.xml',
+                        settings.site_url + '/sitemap-catalogue-0.xml',
+                        settings.site_url + '/sitemap-catalogue-1.xml']
+    legacy = f"/sitemap-{first['generation']}-1.xml"
+    with store.session() as db:
+        db.get(Article, published_article).slug = 'updated-article-address'
+        db.commit()
+    # Crawling can continue while the replacement is being prepared.
+    assert client.get('/sitemap.xml').content == index
+    assert all(client.get(url).status_code == 200 for url in children)
+    sitemap.build_sitemaps(store, settings)
+    assert client.get('/sitemap.xml').content == index
+    stable = client.get('/sitemap-catalogue-1.xml')
+    assert stable.status_code == 200 and b'updated-article-address' in stable.content
+    assert client.get(legacy).content == stable.content
+    # Compatibility does not depend on retaining private historical XML files.
+    for path in settings.sitemap_dir.glob(f"*{first['generation']}*.xml"):
+        path.unlink()
+    assert client.get(legacy).content == stable.content
+    with store.session() as db:
+        db.get(Article, published_article).is_hidden = True
+        db.commit()
+    sitemap.build_sitemaps(store, settings)
+    for url in (legacy, '/sitemap-catalogue-1.xml'):
+        response = client.get(url)
+        assert response.status_code == 200
+        assert ET.fromstring(response.content).findall('.//{*}loc') == []
+    assert client.get(f'/articles/{published_article}-updated-article-address').status_code == 404
+    assert client.get('/sitemap-catalogue--1.xml').status_code == 404
+    assert client.get('/sitemap-catalogue-10001.xml').status_code == 404
+    assert client.get('/sitemap-not-a-generation-1.xml').status_code == 404
+
+
+def test_noop_builder_settles_bulk_diagnostics_without_new_files(store, published_article, maps):
+    sitemap.build_sitemaps(store, maps)
+    before = read_state(store)
+    with store.session() as db:
+        job = UpdateJob(request_key='already-published', status='completed', target_version=CONTENT_VERSION,
+                        prompt_version=PROMPT_VERSION, model=maps.model, total=0,
+                        sitemap_dirty=True, sitemap_error='OSError')
+        db.add(job)
+        db.commit()
+        job_id = job.id
+    sitemap.build_sitemaps(store, maps)
+    assert read_state(store)['generation'] == before['generation']
+    with store.session() as db:
+        job = db.get(UpdateJob, job_id)
+        assert not job.sitemap_dirty and job.sitemap_error is None

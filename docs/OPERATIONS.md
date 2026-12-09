@@ -146,7 +146,7 @@ For code rollback, restore the pre-upgrade database snapshot alongside the match
 | Pipeline says busy | Another run holds the OS lock; do not delete lock files to bypass it |
 | Process died during a run | Service manager restarts the process; next worker marks the old run interrupted |
 | Sitemap pending/unavailable (503) | The web retry runs every 30 seconds; inspect sitemap state, permissions and disk space, or run `python sitemap.py`. See [Sitemap publication](SITEMAPS.md). |
-| Old sitemap chunk returns 410 | Fetch `/sitemap.xml` again; only the current fresh generation is publicly served. Retained files are private rollback material. |
+| Old sitemap chunk returns 410 | The current release serves old generation URLs as 200 aliases of current chunks. Check that all sitemap writers/web processes run the stable-URL release; resubmit the same `/sitemap.xml` after repair. |
 | PubMed query exceeds 10,000 results | The collector halves the date window and persists its new cutoff, resetting the page offset for safe replay. If even the minimum window (one day of forward progress plus the two-day overlap) exceeds the cap, it reports `SearchWindowTooLarge` without advancing the watermark; narrow the query or investigate the source update burst. |
 | New papers accumulate pending | Increase bounded generation frequency/capacity within the provider budget |
 

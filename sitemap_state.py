@@ -109,7 +109,7 @@ def policy_signature():
     from database import Article
     from topics import visibility
     statement = select(Article.id).where(visibility(), func.trim(func.coalesce(Article.summary, '')) != '')
-    source = 'sitemap-v2:' + str(statement.compile(compile_kwargs={'literal_binds': True}))
+    source = 'sitemap-v3-stable-urls:' + str(statement.compile(compile_kwargs={'literal_binds': True}))
     return hashlib.sha256(source.encode()).hexdigest()
 
 
@@ -154,17 +154,22 @@ def warnings(db, settings=None, now=None):
     return data, reasons
 
 
+def published_files_present(data, settings):
+    """Check the immutable publication, not the optional sitemap.xml export."""
+    folder = settings.sitemap_dir
+    return bool(data['generation'] and
+        (folder / f"index-{data['generation']}.xml").is_file() and
+        all((folder / f"sitemap-{data['generation']}-{i}.xml").is_file()
+            for i in range(data['chunk_count'])))
+
+
 def retry_pending(db_store, settings):
     """One retry tick; no pipeline/LLM work and no dependency on an active job."""
     from sitemap import build_sitemaps
     from locking import AlreadyRunning
     with db_store.session() as db:
         data = status(db, settings)
-    folder = settings.sitemap_dir
-    missing = (not data['generation'] or not (folder / f"index-{data['generation']}.xml").is_file()
-               or any(not (folder / f"sitemap-{data['generation']}-{i}.xml").is_file()
-                      for i in range(data['chunk_count'])))
-    if data['ready'] and not missing and not data['last_error']:
+    if data['ready'] and published_files_present(data, settings) and not data['last_error']:
         return False
     try:
         build_sitemaps(db_store, settings)
