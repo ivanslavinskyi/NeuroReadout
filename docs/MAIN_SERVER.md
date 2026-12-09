@@ -1,8 +1,53 @@
 # NeuroReadout on MainServer
 
+## 9 December 2026 — stable and backwards-compatible sitemaps
+
+Active release: `/opt/neuroreadout/releases/20261209-sitemaps-c90b0b1`,
+application commit `c90b0b17584561c6989f72b26b27e1036546cdde`.
+Activated at 10:04 UTC (11:04 Europe/Zurich), after Linux, Windows and browser
+CI passed. Local acceptance: 633 Python tests passed, six skipped. Schema remains
+12; nginx and crawler exemptions are unchanged. Both web and worker were restarted
+from the new release, with the publisher timer paused during the switch and then
+resumed. All sitemap writers must use the new publication policy together.
+
+The index now advertises permanent `/sitemap-catalogue-0.xml` through
+`/sitemap-catalogue-8.xml`, plus `/sitemap-pages.xml`. Historical generation URLs
+serve the corresponding current complete chunk instead of 410, including after
+old files are cleaned up. Compatible last-complete publications remain readable
+while content changes await publication or a replacement fails. Unchanged build
+requests reuse the existing files and publication timestamps. See
+[Sitemap lifecycle](SITEMAPS.md) for the full contract and failure boundaries.
+
+Public HTTPS verification found all ten child maps readable, containing 77,824
+unique URLs: 77,814 articles, home, four topics and five CMS pages. The article URL
+set matched the live public-visibility query exactly. Twenty-five historical
+URLs returned 200 and byte-identical current chunks, including URLs for which
+verified Google crawlers had previously received 410. Two explicit CLI
+builds preserved the generation, revisions, file mtimes and publication clocks.
+Home, all four topics and a sample article returned 200, self-canonicals and no
+noindex. Robots.txt still advertises the same root index.
+
+An isolated production database copy also verified a real content edit followed
+by rebuilding: index URLs stayed identical and legacy URLs resolved to the updated
+chunks. These checks did not edit production articles. During the initial live
+observation, verified common Google crawler IPs received 56 HTTP 200s and three
+301s, with no 429 or 5xx. No new Google sitemap fetch was observed in that short
+window; successful endpoint checks do not prove Search Console reprocessing or
+index inclusion. Keep submitting only `https://neuroreadout.com/sitemap.xml`;
+resubmitting that same index after this repair can request a fresh read.
+
+Archive/manifest, consistent pre-release SQLite backup, isolated validation,
+activation record and live verification are protected under
+`/root/neuroreadout-deploy-20261209-sitemaps/`. The prior release
+`/opt/neuroreadout/releases/20261207-crawl-logo-a74bbf5` is retained. Emergency
+rollback must pause the publisher, switch the symlink and restart both web and
+worker before resuming the timer; the old code rebuilds its old policy at startup.
+No database restore or schema migration is required. Such a rollback also restores
+the historical sitemap availability defect and should only be an emergency measure.
+
 ## 7 December 2026 — crawl policy and logo follow-up
 
-Active release: `/opt/neuroreadout/releases/20261207-crawl-logo-a74bbf5`,
+Release at that rollout: `/opt/neuroreadout/releases/20261207-crawl-logo-a74bbf5`,
 application commit `a74bbf5c6f5351a18d9c85386af3542f1450b2a7`.
 Activated at 11:53 UTC (12:53 Europe/Zurich), after all three GitHub CI jobs passed.
 Schema remains 12. Only the web process restarted; the worker kept PID 3821513.
@@ -179,7 +224,7 @@ release's `release-manifest.json`. The application runtime is Python 3.12.3.
 | Server | MainServer / `UkraineDirektServer`, `91.98.167.23` |
 | Canonical origin | `https://neuroreadout.com` |
 | Service user | `neuroreadout` (system account, no login shell) |
-| Release | `/opt/neuroreadout/releases/20261207-crawl-logo-a74bbf5` |
+| Release | `/opt/neuroreadout/releases/20261209-sitemaps-c90b0b1` |
 | Active release | `/opt/neuroreadout/current` |
 | Python environment | `/opt/neuroreadout/venv` |
 | Private configuration | `/etc/neuroreadout/app.env`, root:neuroreadout 0640 |
