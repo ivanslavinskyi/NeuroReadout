@@ -102,10 +102,25 @@ def review(page, context, base, article_path, engine):
             popup.close()
             page.goto(base + '/support/', wait_until='networkidle')
             expect(page.locator('h1')).to_have_text('Support NeuroReadout')
+            portrait = page.locator('.cms-content img[alt="Ivan Slavinskyi"]')
+            expect(portrait).to_be_visible()
+            assert portrait.evaluate('(e) => e.complete && e.naturalWidth > 0')
             check_button(page.locator(f'.cms-content a.button[href="{PAYPAL}"]'))
             assert page.locator('meta[name="robots"][content*="noindex"]').count() == 0
             fits(page)
             page.screenshot(path=str(OUTPUT / f'{engine}-{theme}-{width}-support.png'))
+            page.goto(base + '/about/', wait_until='networkidle')
+            profile = page.locator('.cms-content p').filter(has=page.locator('a[href^="https://www.linkedin.com/"]'))
+            expect(profile.locator('a')).to_have_count(3)
+            expect(profile.locator(f'a[href="{PAYPAL}"]')).to_have_text('PayPal')
+            expect(profile.locator('a[href="/contact/"]')).to_have_count(0)
+            boxes = [profile.locator('a').nth(i).bounding_box() for i in range(3)]
+            assert max(b['y'] for b in boxes) - min(b['y'] for b in boxes) < 3
+            icon = profile.locator(f'a[href="{PAYPAL}"]').evaluate('(e) => {const s=getComputedStyle(e,"::before");return {mask:s.maskImage,width:s.width};}')
+            assert 'paypal.svg' in icon['mask'] and icon['width'] == '16px'
+            fits(page)
+            profile.scroll_into_view_if_needed()
+            page.screenshot(path=str(OUTPUT / f'{engine}-{theme}-{width}-about-profile.png'))
             results.append({'engine': engine, 'theme': theme, 'width': width,
                             'keyboard': 'focus+Enter' if engine == 'webkit' else 'Tab+Enter', 'contrast': 'passed'})
     for slug, heading in (('support-thank-you', 'Thank you for supporting NeuroReadout'),

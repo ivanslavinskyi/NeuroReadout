@@ -46,6 +46,13 @@ def test_publish_support_preserves_about_and_privacy_and_is_idempotent(store, cl
     assert 'https://github.com/ivanslavinskyi/NeuroReadout' in about.text
     assert 'https://www.linkedin.com/in/ivan-slavinskyi-41975a213/' in about.text
     assert '/contact/' in about.text and 'Support the project' in about.text
+    author_row = next(node for node in next(p['form'] for p in plan if p['slug'] == 'about')['document']['content']
+                      if 'https://www.linkedin.com/' in json.dumps(node))
+    author_links = Links(render_document({'type': 'doc', 'content': [author_row]})).links
+    assert [a['href'] for a in author_links] == [
+        'https://github.com/ivanslavinskyi/NeuroReadout',
+        'https://www.linkedin.com/in/ivan-slavinskyi-41975a213/', PAYPAL_DONATE_URL]
+    assert 'nofollow' in author_links[-1]['rel'].split()
     for value in AUTHOR_PARAGRAPHS:
         assert value in about.text
     privacy = client.get('/privacy/').text
@@ -54,6 +61,8 @@ def test_publish_support_preserves_about_and_privacy_and_is_idempotent(store, cl
     assert 'nofollow' in paypal['rel'].split()
     support = client.get('/support/')
     assert support.status_code == 200
+    assert AUTHOR_PORTRAIT in support.text
+    assert client.get(AUTHOR_PORTRAIT).status_code == 200
     cta = next(a for a in Links(support.text).links if a['href'] == PAYPAL_DONATE_URL)
     assert cta['class'] == 'button' and 'nofollow' in cta['rel'].split()
     assert 'name="robots" content="noindex' not in support.text

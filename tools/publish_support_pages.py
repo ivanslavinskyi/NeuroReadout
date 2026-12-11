@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from config import Settings
 from database import Database, SitePage
 from page_documents import plain_text
-from page_seeds import heading, paragraph, text
+from page_seeds import AUTHOR_PORTRAIT, heading, paragraph, text
 from site_pages import (PageDraft, PageEdit, PAYPAL_DONATE_URL, check_slug,
                         create_page, page_action, save_page)
 
@@ -61,15 +61,27 @@ def update_about(form):
     start, end = section_bounds(blocks, {'Author', 'Behind NeuroReadout'})
     author = blocks[start:end]
     images = [node for node in author if node['type'] == 'image']
-    # Keep every existing author link and its wording, excluding the support
-    # link which is added once at the end of the replacement section.
+    # Keep author destinations, replacing Contact with PayPal and shortening
+    # the repository label so the three profile links fit on mobile.
+    # The separate internal support link is added once below the profile row.
     author_links = [node for node in author if links(node) and '/support/' not in links(node)]
+    def update_profile_link(node):
+        for mark in node.get('marks', []):
+            if mark['type'] == 'link' and mark['attrs']['href'] == '/contact/':
+                mark['attrs']['href'] = PAYPAL_DONATE_URL
+                node['text'] = 'PayPal'
+            elif mark['type'] == 'link' and mark['attrs']['href'] == GITHUB:
+                node['text'] = 'GitHub'
+        for child in node.get('content', []):
+            update_profile_link(child)
+    for node in author_links:
+        update_profile_link(node)
     existing_links = {href for node in author_links for href in links(node)}
-    if '/contact/' not in existing_links:
+    if PAYPAL_DONATE_URL not in existing_links:
         if author_links and author_links[-1]['type'] == 'paragraph':
-            author_links[-1]['content'].extend([text(' · '), text('Contact', '/contact/')])
+            author_links[-1]['content'].extend([text(' · '), text('PayPal', PAYPAL_DONATE_URL)])
         else:
-            author_links.append(paragraph(text('Contact', '/contact/')))
+            author_links.append(paragraph(text('PayPal', PAYPAL_DONATE_URL)))
     replacement = [heading('Behind NeuroReadout'), *images,
                    *[paragraph(value) for value in AUTHOR_PARAGRAPHS], *author_links,
                    paragraph(text('Support the project →', '/support/'))]
@@ -95,7 +107,9 @@ def new_pages():
     return {
         'support': form('support', 'Support NeuroReadout',
             'Support independent neuroscience research tools, hosting and continued development of NeuroReadout.',
-            [*[paragraph(value) for value in SUPPORT_PARAGRAPHS],
+            [{'type': 'image', 'attrs': {'src': AUTHOR_PORTRAIT, 'alt': 'Ivan Slavinskyi',
+                                       'width': 128, 'height': 128, 'align': 'left'}},
+             *[paragraph(value) for value in SUPPORT_PARAGRAPHS],
              paragraph(text('Support via PayPal ↗', PAYPAL_DONATE_URL)),
              paragraph('Thank you for supporting NeuroReadout.'),
              paragraph(text('About the project', '/about/'), ' · ', text('GitHub', GITHUB), ' · ', text('Contact', '/contact/'))], navigation=True),

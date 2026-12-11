@@ -1,6 +1,6 @@
 /* Shared, server-rendered document formatting; no editor runtime on public pages. */
 .cms-content { min-width:0; overflow-wrap:anywhere; display:flow-root; }
-.cms-content > h1 + p { font-size:18px; line-height:1.8; }
+.cms-content > h1 + p,.cms-content > h1 + img + p { font-size:18px; line-height:1.8; }
 .cms-content h2 { margin-top:32px; }
 .cms-content h3 { margin-top:24px; }
 .cms-content ul,.cms-content ol { padding-left:25px; }
@@ -21,20 +21,22 @@
 .cms-content th,.cms-content td { min-width:100px; border:1px solid var(--border); padding:12px; text-align:left; vertical-align:top; }
 .cms-content th { background:var(--soft); }
 .cms-content td p,.cms-content th p { margin:0; }
-.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"]) {
-  display:inline-flex; align-items:center; gap:5px; vertical-align:baseline;
+.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"],[href="https://www.paypal.com/donate/?hosted_button_id=F9567KYRA299E"]:not(.button)) {
+  display:inline-flex; align-items:center; gap:5px; vertical-align:baseline; white-space:nowrap;
 }
-.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"])::before,
-.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"])::after {
+.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"],[href="https://www.paypal.com/donate/?hosted_button_id=F9567KYRA299E"]:not(.button))::before,
+.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"],[href="https://www.paypal.com/donate/?hosted_button_id=F9567KYRA299E"]:not(.button))::after {
   content:""; display:inline-block; flex:none; background:currentColor;
   width:16px; height:16px; mask:var(--profile-link-icon) center / contain no-repeat;
 }
 .cms-content a[href^="https://github.com/"] { --profile-link-icon:url('/static/icons/github.svg'); }
 .cms-content a:is([href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"]) { --profile-link-icon:url('/static/icons/linkedin.svg'); }
-.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"])::after {
+.cms-content a[href="https://www.paypal.com/donate/?hosted_button_id=F9567KYRA299E"]:not(.button) { --profile-link-icon:url('/static/icons/paypal.svg'); }
+.cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"],[href="https://www.paypal.com/donate/?hosted_button_id=F9567KYRA299E"]:not(.button))::after {
   width:12px; height:12px; mask-image:url('/static/icons/external.svg');
 }
 @media(max-width:500px) {
-  .cms-content > h1 + p { font-size:16px; }
+  .cms-content > h1 + p,.cms-content > h1 + img + p { font-size:16px; }
+  .cms-content a:is([href^="https://github.com/"],[href^="https://www.linkedin.com/"],[href^="https://linkedin.com/"],[href="https://www.paypal.com/donate/?hosted_button_id=F9567KYRA299E"]:not(.button)) { gap:3px; }
   .cms-content img[data-align=left],.cms-content img[data-align=left]:not([width]) { float:none; width:96px; max-width:100%; margin:18px 0; }
 }
