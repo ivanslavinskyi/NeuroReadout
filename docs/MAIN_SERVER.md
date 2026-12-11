@@ -1,8 +1,61 @@
 # NeuroReadout on MainServer
 
+## 11 December 2026 — project story and PayPal support
+
+Active release: `/opt/neuroreadout/releases/20261211-support-70196cd`,
+application commit `70196cdcebadf5d1e537c9a2a17788eb29cd17d0`.
+Activated at 18:15 UTC (19:15 Europe/Zurich) after all three CI jobs passed.
+Local acceptance: 645 Python tests passed, six skipped, five subtests passed;
+dependency checks passed. Chromium and WebKit covered light/dark and 320/390/1440px
+layouts, contrast, link activation and return-page policy. Chromium uses real Tab
+traversal; WebKit uses focus plus Enter to accommodate its native link-tab setting.
+The external payment destination is intercepted only in the offline acceptance.
+
+The article template has a primary PayPal action beside the upper reading controls
+and a separate shared support panel after the scientific content. Both use the
+existing theme and exact approved hosted-button URL with `nofollow noopener`.
+Donation copy is excluded from snippets and scientific API/citation/export/JSON-LD
+data. The homepage, information navigation and footer link to `/support/`.
+
+Published through normal CMS history and revision checks:
+
+- About revision 6: approved author story; project description, portrait and prior
+  GitHub/LinkedIn links preserved, Contact and support links included.
+- Privacy revision 4: voluntary contributions and the official PayPal privacy link.
+- Support, support-thank-you and support-cancelled: new published pages, revision 2.
+
+All five pages returned HTTPS 200. Support is indexable; both return pages have
+`noindex,follow` and are absent from navigation and sitemap even if their CMS footer
+toggle is enabled. The CMS sitemap now contains six indexable pages, including
+Support. The article sitemap revision stayed 57254 and the old-generation sitemap
+probe still returned 200. A second CMS publication plan was entirely unchanged.
+Only the web process restarted (PID 3307934); worker PID 2893169 and the publisher
+timer remained active. No schema migration, nginx change or article edit was needed.
+
+Live Chromium checks at 390/1440px in both themes passed without overflow or JS
+errors. The upper button was visible in the initial mobile viewport, including
+with the existing cookie notice. Verified example:
+[Epilepsy article](https://neuroreadout.com/articles/106740-too-much-too-little-or-in-the-wrong-place-voltage-gated-sodium-channel-dysregulation-in-epilepsy).
+The short post-release log sample contained 164 HTTP 200s and 23 redirects, including
+four verified common-Google-crawler HTTP 200s; no 429 or 5xx occurred in that window.
+
+PayPal's exact destination was opened read-only in a fresh Chrome session. PayPal
+returned HTTP 403 and a security-challenge error, so the payment screen could not
+be verified from that automated session. No transaction, login or bypass occurred.
+
+The SQLite backup (quick_check passed), portrait/media archive, original CMS rows,
+checksums, Git archive, content plan and activation record are protected under
+`/root/neuroreadout-deploy-20261211-support/`. Local HTTPS and browser evidence is
+under `.audit-local/deploy-20261211-support/`; PayPal's blocked-screen evidence is
+under `.audit-local/paypal-ui-review/`. The prior sitemap release is retained.
+For rollback, restore the previous About/Privacy publications through CMS history
+and unpublish the three new pages before switching to the prior web release; old
+code does not enforce the return-page noindex policy. Retain unrelated newer data
+and do not restore the entire database merely to undo these page changes.
+
 ## 9 December 2026 — stable and backwards-compatible sitemaps
 
-Active release: `/opt/neuroreadout/releases/20261209-sitemaps-c90b0b1`,
+Release at that rollout: `/opt/neuroreadout/releases/20261209-sitemaps-c90b0b1`,
 application commit `c90b0b17584561c6989f72b26b27e1036546cdde`.
 Activated at 10:04 UTC (11:04 Europe/Zurich), after Linux, Windows and browser
 CI passed. Local acceptance: 633 Python tests passed, six skipped. Schema remains
@@ -224,7 +277,7 @@ release's `release-manifest.json`. The application runtime is Python 3.12.3.
 | Server | MainServer / `UkraineDirektServer`, `91.98.167.23` |
 | Canonical origin | `https://neuroreadout.com` |
 | Service user | `neuroreadout` (system account, no login shell) |
-| Release | `/opt/neuroreadout/releases/20261209-sitemaps-c90b0b1` |
+| Release | `/opt/neuroreadout/releases/20261211-support-70196cd` |
 | Active release | `/opt/neuroreadout/current` |
 | Python environment | `/opt/neuroreadout/venv` |
 | Private configuration | `/etc/neuroreadout/app.env`, root:neuroreadout 0640 |
