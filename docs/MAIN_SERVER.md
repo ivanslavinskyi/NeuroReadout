@@ -1,8 +1,35 @@
 # NeuroReadout on MainServer
 
+## 11 December 2026 — support portrait and PayPal profile link
+
+Active release: `/opt/neuroreadout/releases/20261211-support-portrait-7eb56c2`,
+application commit `7eb56c25f15cf7493a6e6f7ef06e615e6ebee5eb`.
+Activated at 18:52 UTC (19:52 Europe/Zurich) after Linux, Windows and browser CI
+passed. Support revision 4 adds the existing author portrait; About revision 8
+replaces Contact in the author row with PayPal and shortens the repository label
+to GitHub. The rest of both documents and the other three support publications
+are unchanged. A subsequent CMS plan was entirely unchanged.
+
+The PayPal link uses the approved hosted-button URL with `nofollow` and a 16px
+Phosphor micro-logo. The profile row fits at 320px with all three brand icons and
+external arrows, in both themes. Local validation: 47 focused Python tests and
+Chromium/WebKit at 320/390/1440px passed. Live Chromium repeated the six layouts:
+portrait loaded, profile links stayed on one line, no overflow or JavaScript
+errors. Public HTTPS checks confirmed the portrait, icon, CMS pages, home, article,
+API, citation and sitemap endpoints returned 200; canonical and noindex policies
+remain correct. The CMS sitemap still includes six indexable pages.
+
+Only the web service restarted (PID 3329875). The worker and publishing timer
+remain active. The pre-release database backup, original CMS rows, media archive,
+checksums, release archive, publication plan and activation record are protected
+under `/root/neuroreadout-deploy-20261211-support-portrait/`. Local acceptance
+evidence is under `.audit-local/deploy-20261211-support-portrait/`. The previous
+release is retained; rollback only needs the prior About/Support publications
+from CMS history and the previous web release, not a full database restore.
+
 ## 11 December 2026 — project story and PayPal support
 
-Active release: `/opt/neuroreadout/releases/20261211-support-70196cd`,
+Release at that rollout: `/opt/neuroreadout/releases/20261211-support-70196cd`,
 application commit `70196cdcebadf5d1e537c9a2a17788eb29cd17d0`.
 Activated at 18:15 UTC (19:15 Europe/Zurich) after all three CI jobs passed.
 Local acceptance: 645 Python tests passed, six skipped, five subtests passed;
@@ -277,7 +304,7 @@ release's `release-manifest.json`. The application runtime is Python 3.12.3.
 | Server | MainServer / `UkraineDirektServer`, `91.98.167.23` |
 | Canonical origin | `https://neuroreadout.com` |
 | Service user | `neuroreadout` (system account, no login shell) |
-| Release | `/opt/neuroreadout/releases/20261211-support-70196cd` |
+| Release | `/opt/neuroreadout/releases/20261211-support-portrait-7eb56c2` |
 | Active release | `/opt/neuroreadout/current` |
 | Python environment | `/opt/neuroreadout/venv` |
 | Private configuration | `/etc/neuroreadout/app.env`, root:neuroreadout 0640 |
