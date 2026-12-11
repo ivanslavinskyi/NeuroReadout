@@ -28,7 +28,41 @@ Page fields are:
 
 Application routes and another page's current, draft or previous URLs are reserved. Publishing a changed slug creates a 301 redirect from the old published path. Draft saves do not create redirects or move the live page. Old paths remain reserved; after unpublishing or trashing the page they return 404 until that page is published again.
 
-Only published snapshots provide public navigation and SEO metadata. A page can be published without appearing in navigation. `/sitemap-pages.xml` includes all published pages and their publication timestamps, independently of the footer setting. This sitemap is dynamic; the article sitemap index references it, so page publication changes do not require rebuilding article chunks.
+Only published snapshots provide public navigation and SEO metadata. A page can be published without appearing in navigation. `/sitemap-pages.xml` includes published indexable pages and their publication timestamps, independently of the footer setting. This sitemap is dynamic; the article sitemap index references it, so page publication changes do not require rebuilding article chunks.
+
+The two PayPal return URLs, `/support-thank-you/` and `/support-cancelled/`, are
+ordinary editable CMS pages with a server-enforced utility-page policy: they
+render `noindex,follow` and never appear in information navigation or the page
+sitemap, even if an editor enables the footer toggle. `/support/` remains
+indexable and can appear in navigation. Visiting a return URL is not payment
+confirmation; the site does not receive or verify a transaction through it.
+
+## Publishing the approved support copy
+
+The one-time content rollout is explicit and never runs at application startup:
+
+```bash
+python tools/publish_support_pages.py --dry-run
+python tools/publish_support_pages.py --apply
+```
+
+Back up the database and page-media before applying. `--database PATH` selects a
+disposable database for acceptance checks. The command preserves the existing
+About project description, author portrait and author links, replaces the author
+biography, adds the Privacy contribution section, and creates/publishes Support
+and both return pages. Each save and publication uses the normal CMS revision
+checks and history. Preflight refuses existing drafts, unpublished changes,
+trashed target pages and conflicting URLs. If another editor changes a target
+during rollout, revision checks stop further publication rather than overwrite
+their work; review CMS history before retrying a partially completed rollout.
+Repeated execution against unchanged approved content performs no writes.
+
+All CMS links to `paypal.com` and its subdomains render with `nofollow` in addition
+to existing safe link relationships. Internal links remain followable. Support's
+exact approved donation URL receives the existing button styling through the
+server renderer, as does the Back to research link on the thank-you page; drafts
+and previews use the same rendering rules. The article buttons are ordinary
+HTTPS links and require no payment SDK or payment backend.
 
 ## Rich text and images
 

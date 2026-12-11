@@ -14,7 +14,7 @@ from database import SitePage, PageHistory
 from page_documents import render_document
 from page_seeds import SEED_MEDIA
 from site_pages import (PageDraft, PageEdit, Revision, create_page, save_page, page_action,
-                        restore_history, page_data, published_pages)
+                        restore_history, page_data, published_pages, page_primary_link)
 
 
 def register_page_routes(app, db_store, settings):
@@ -50,7 +50,7 @@ def register_page_routes(app, db_store, settings):
 
     @app.post(prefix + '/preview', dependencies=auth)
     def preview(form: PageDraft):
-        return {'html': '<article class="prose cms-content"><h1>' + escape(form.title) + '</h1>' + render_document(form.document) + '</article>'}
+        return {'html': '<article class="prose cms-content"><h1>' + escape(form.title) + '</h1>' + render_document(form.document, primary_link=page_primary_link(form.slug)) + '</article>'}
 
     @app.post(prefix + '/media', dependencies=auth)
     async def upload(request: Request):
@@ -137,7 +137,7 @@ def register_page_routes(app, db_store, settings):
     @app.get('/sitemap-pages.xml')
     def pages_sitemap(db=Depends(get_db)):
         root = Element('urlset', xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')
-        for page in published_pages(db):
+        for page in published_pages(db, indexable_only=True):
             url = SubElement(root, 'url')
             SubElement(url, 'loc').text = settings.site_url + '/' + page['slug'] + '/'
             SubElement(url, 'lastmod').text = page['published_at'].isoformat(timespec='seconds') + 'Z'

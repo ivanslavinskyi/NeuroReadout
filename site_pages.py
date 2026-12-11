@@ -10,6 +10,16 @@ from timeutils import utcnow
 
 RESERVED = {'admin', 'api', 'static', 'page-media', 'health', 'articles', 'topics',
             'library', 'searches', 'compare', 'rss', 'sitemap', 'robots', 'favicon'}
+SUPPORT_RETURN_SLUGS = frozenset({'support-thank-you', 'support-cancelled'})
+PAYPAL_DONATE_URL = 'https://www.paypal.com/donate/?hosted_button_id=F9567KYRA299E'
+
+
+def page_primary_link(slug):
+    if slug == 'support':
+        return PAYPAL_DONATE_URL
+    if slug == 'support-thank-you':
+        return '/'
+    return None
 
 
 class PageDraft(BaseModel):
@@ -64,11 +74,13 @@ def page_data(page):
         created_at=page.created_at, updated_at=page.updated_at, published_at=page.published_at)
 
 
-def published_pages(db, footer_only=False):
+def published_pages(db, footer_only=False, indexable_only=False):
     pages = [dict(json.loads(p.published), id=p.id, published_at=p.published_at)
              for p in db.query(SitePage).filter(SitePage.is_trashed.is_(False), SitePage.published.is_not(None))]
     if footer_only:
-        pages = [p for p in pages if p['show_in_footer']]
+        pages = [p for p in pages if p['show_in_footer'] and p['slug'] not in SUPPORT_RETURN_SLUGS]
+    if indexable_only:
+        pages = [p for p in pages if p['slug'] not in SUPPORT_RETURN_SLUGS]
     return sorted(pages, key=lambda p: (p['nav_order'], p['title'].casefold(), p['id']))
 
 

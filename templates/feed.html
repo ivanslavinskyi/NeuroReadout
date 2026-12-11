@@ -25,7 +25,7 @@
 <aside class="topics desktop-topics" aria-labelledby="desktop-topics-title">
   <h2 id="desktop-topics-title" class="eyebrow">Topics</h2>
   <nav aria-label="Browse research topics"><a href="/" {% if not topic and not filters.category_id %}aria-current="page"{% endif %}>All research{% if not active_filters %}<span>{{ '{:,}'.format(total) }}</span>{% endif %}</a>{% for c in categories if c.is_active %}<a href="/topics/{{ c.name }}" {% if filters.category_id == c.id %}aria-current="page"{% endif %}>{{ c.display_name }}<span>{{ '{:,}'.format(c.count) }}</span></a>{% endfor %}</nav>
-  <div class="aside-note"><a href="/methodology/">Sources and summaries →</a></div>
+  <div class="aside-note"><a href="/methodology/">Sources and summaries →</a>{% if not topic %}<p><a href="/support/">Support NeuroReadout →</a></p>{% endif %}</div>
 </aside>
 <section class="feed" aria-label="Research feed" id="research-feed" data-view="cards" data-offset="{{ filters.offset }}" data-limit="{{ filters.limit }}" data-total="{{ total }}">
 <details id="research-explorer" class="research-explorer">

@@ -259,7 +259,7 @@ def validate_document(value):
     return result
 
 
-def render_document(value):
+def render_document(value, *, primary_link=None):
     """Render only validated nodes; the returned string may be marked safe by Jinja."""
     document = validate_document(value)
 
@@ -300,7 +300,14 @@ def render_document(value):
         for mark in reversed(node.get('marks', [])):
             if mark['type'] == 'link':
                 extra = ' target="_blank"' if mark['attrs'].get('target') == '_blank' else ''
-                body = f'<a href="{escape(mark["attrs"]["href"], quote=True)}" rel="noopener noreferrer"{extra}>{body}</a>'
+                href = mark['attrs']['href']
+                host = (urlsplit(href).hostname or '').lower().rstrip('.')
+                rel = 'noopener noreferrer'
+                if host == 'paypal.com' or host.endswith('.paypal.com'):
+                    rel += ' nofollow'
+                if primary_link is not None and href == primary_link:
+                    extra += ' class="button"'
+                body = f'<a href="{escape(href, quote=True)}" rel="{rel}"{extra}>{body}</a>'
             else:
                 tag = {'bold':'strong', 'italic':'em', 'underline':'u', 'strike':'s', 'code':'code'}[mark['type']]
                 body = f'<{tag}>{body}</{tag}>'

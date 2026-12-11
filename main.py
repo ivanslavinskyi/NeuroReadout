@@ -36,7 +36,7 @@ from catalogue_cache import CatalogueCache, CatalogueBusy
 from search import search_presentations
 from catalogue_copy import feed_description
 from feed_seo import feed_metadata
-from site_pages import published_pages, resolve_page
+from site_pages import published_pages, resolve_page, SUPPORT_RETURN_SLUGS, page_primary_link
 from page_documents import render_document
 from page_routes import register_page_routes
 
@@ -874,8 +874,9 @@ def create_app(settings=None, db_store=None):
             return RedirectResponse('/' + row.published_slug + '/', status_code=301)
         snapshot = json.loads(row.published)
         return render(request, 'page.html', db=db, page=page, heading=snapshot['title'],
-                      body_html=render_document(snapshot['document']),
-                      title=snapshot['title'] + ' — NeuroReadout', description=snapshot['description'])
+                      body_html=render_document(snapshot['document'], primary_link=page_primary_link(page)),
+                      title=snapshot['title'] + ' — NeuroReadout', description=snapshot['description'],
+                      noindex=page in SUPPORT_RETURN_SLUGS)
 
     return app
 
