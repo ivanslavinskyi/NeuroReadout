@@ -4,6 +4,10 @@ Search uses SQLite FTS5 over separate original title, displayed title, abstract,
 stored summary, keywords, authors and journal columns. It searches stored text;
 the application does not fetch or search full PDFs for a query.
 
+See the [December 2026 offline study of search and related papers](PGVECTOR_STUDY.md)
+for experimental rankings, limitations and pilot criteria. The public search
+contract below remains unchanged.
+
 ## Queries and compatibility
 
 `q` accepts up to 200 characters. Input is normalized to NFC before parsing, so

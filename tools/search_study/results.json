@@ -1,0 +1,528 @@
+{
+  "corpus": {
+    "schema": 12,
+    "records": 107951,
+    "revision": 58109,
+    "public": 79153,
+    "eligible": {
+      "neuroimaging": 11363,
+      "glioma": 9647,
+      "epilepsy": 5133,
+      "neurodegenerative": 19227
+    },
+    "sample": {
+      "epilepsy": 100,
+      "glioma": 100,
+      "neurodegenerative": 100,
+      "neuroimaging": 100,
+      "terms": 16,
+      "questions": 16,
+      "controls": 4
+    }
+  },
+  "all": {
+    "n": 400,
+    "empty": 354,
+    "date": {
+      "hit1": 45,
+      "hit3": 46,
+      "hit10": 46,
+      "mrr10": 0.1138
+    },
+    "relevance": {
+      "hit1": 46,
+      "hit3": 46,
+      "hit10": 46,
+      "mrr10": 0.115
+    },
+    "partial": {
+      "hit1": 394,
+      "hit3": 398,
+      "hit10": 400,
+      "mrr10": 0.991
+    },
+    "vector": {
+      "hit1": 315,
+      "hit3": 355,
+      "hit10": 367,
+      "mrr10": 0.8374
+    },
+    "hybrid": {
+      "hit1": 367,
+      "hit3": 385,
+      "hit10": 400,
+      "mrr10": 0.9459
+    }
+  },
+  "zero": {
+    "n": 354,
+    "empty": 354,
+    "date": {
+      "hit1": 0,
+      "hit3": 0,
+      "hit10": 0,
+      "mrr10": 0.0
+    },
+    "relevance": {
+      "hit1": 0,
+      "hit3": 0,
+      "hit10": 0,
+      "mrr10": 0.0
+    },
+    "partial": {
+      "hit1": 348,
+      "hit3": 352,
+      "hit10": 354,
+      "mrr10": 0.9898
+    },
+    "vector": {
+      "hit1": 275,
+      "hit3": 312,
+      "hit10": 323,
+      "mrr10": 0.829
+    },
+    "hybrid": {
+      "hit1": 323,
+      "hit3": 340,
+      "hit10": 354,
+      "mrr10": 0.9428
+    }
+  },
+  "by_topic": {
+    "epilepsy": {
+      "n": 100,
+      "empty": 87,
+      "date": {
+        "hit1": 13,
+        "hit3": 13,
+        "hit10": 13,
+        "mrr10": 0.13
+      },
+      "relevance": {
+        "hit1": 13,
+        "hit3": 13,
+        "hit10": 13,
+        "mrr10": 0.13
+      },
+      "partial": {
+        "hit1": 99,
+        "hit3": 100,
+        "hit10": 100,
+        "mrr10": 0.995
+      },
+      "vector": {
+        "hit1": 87,
+        "hit3": 90,
+        "hit10": 91,
+        "mrr10": 0.8867
+      },
+      "hybrid": {
+        "hit1": 91,
+        "hit3": 94,
+        "hit10": 100,
+        "mrr10": 0.9363
+      }
+    },
+    "glioma": {
+      "n": 100,
+      "empty": 93,
+      "date": {
+        "hit1": 6,
+        "hit3": 7,
+        "hit10": 7,
+        "mrr10": 0.065
+      },
+      "relevance": {
+        "hit1": 7,
+        "hit3": 7,
+        "hit10": 7,
+        "mrr10": 0.07
+      },
+      "partial": {
+        "hit1": 100,
+        "hit3": 100,
+        "hit10": 100,
+        "mrr10": 1.0
+      },
+      "vector": {
+        "hit1": 75,
+        "hit3": 91,
+        "hit10": 95,
+        "mrr10": 0.8247
+      },
+      "hybrid": {
+        "hit1": 92,
+        "hit3": 97,
+        "hit10": 100,
+        "mrr10": 0.9493
+      }
+    },
+    "neurodegenerative": {
+      "n": 100,
+      "empty": 92,
+      "date": {
+        "hit1": 8,
+        "hit3": 8,
+        "hit10": 8,
+        "mrr10": 0.08
+      },
+      "relevance": {
+        "hit1": 8,
+        "hit3": 8,
+        "hit10": 8,
+        "mrr10": 0.08
+      },
+      "partial": {
+        "hit1": 95,
+        "hit3": 98,
+        "hit10": 100,
+        "mrr10": 0.969
+      },
+      "vector": {
+        "hit1": 71,
+        "hit3": 83,
+        "hit10": 87,
+        "mrr10": 0.7683
+      },
+      "hybrid": {
+        "hit1": 89,
+        "hit3": 95,
+        "hit10": 100,
+        "mrr10": 0.9275
+      }
+    },
+    "neuroimaging": {
+      "n": 100,
+      "empty": 82,
+      "date": {
+        "hit1": 18,
+        "hit3": 18,
+        "hit10": 18,
+        "mrr10": 0.18
+      },
+      "relevance": {
+        "hit1": 18,
+        "hit3": 18,
+        "hit10": 18,
+        "mrr10": 0.18
+      },
+      "partial": {
+        "hit1": 100,
+        "hit3": 100,
+        "hit10": 100,
+        "mrr10": 1.0
+      },
+      "vector": {
+        "hit1": 82,
+        "hit3": 91,
+        "hit10": 94,
+        "mrr10": 0.8698
+      },
+      "hybrid": {
+        "hit1": 95,
+        "hit3": 99,
+        "hit10": 100,
+        "mrr10": 0.9703
+      }
+    }
+  },
+  "paired": {
+    "partial-relevance@1": {
+      "gains": 348,
+      "losses": 0,
+      "pp": 87.0,
+      "ci95_pp": [
+        83.5,
+        90.25
+      ]
+    },
+    "partial-relevance@3": {
+      "gains": 352,
+      "losses": 0,
+      "pp": 88.0,
+      "ci95_pp": [
+        84.75,
+        91.0
+      ]
+    },
+    "partial-relevance@10": {
+      "gains": 354,
+      "losses": 0,
+      "pp": 88.5,
+      "ci95_pp": [
+        85.25,
+        91.5
+      ]
+    },
+    "vector-partial@1": {
+      "gains": 2,
+      "losses": 81,
+      "pp": -19.75,
+      "ci95_pp": [
+        -23.75,
+        -15.75
+      ]
+    },
+    "vector-partial@3": {
+      "gains": 1,
+      "losses": 44,
+      "pp": -10.75,
+      "ci95_pp": [
+        -14.0,
+        -7.75
+      ]
+    },
+    "vector-partial@10": {
+      "gains": 0,
+      "losses": 33,
+      "pp": -8.25,
+      "ci95_pp": [
+        -11.0,
+        -5.75
+      ]
+    },
+    "hybrid-partial@1": {
+      "gains": 3,
+      "losses": 30,
+      "pp": -6.75,
+      "ci95_pp": [
+        -9.5,
+        -4.25
+      ]
+    },
+    "hybrid-partial@3": {
+      "gains": 2,
+      "losses": 15,
+      "pp": -3.25,
+      "ci95_pp": [
+        -5.25,
+        -1.25
+      ]
+    },
+    "hybrid-partial@10": {
+      "gains": 0,
+      "losses": 0,
+      "pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ]
+    },
+    "hybrid-relevance@1": {
+      "gains": 323,
+      "losses": 2,
+      "pp": 80.25,
+      "ci95_pp": [
+        76.25,
+        84.25
+      ]
+    },
+    "hybrid-relevance@3": {
+      "gains": 340,
+      "losses": 1,
+      "pp": 84.75,
+      "ci95_pp": [
+        81.0,
+        88.25
+      ]
+    },
+    "hybrid-relevance@10": {
+      "gains": 354,
+      "losses": 0,
+      "pp": 88.5,
+      "ci95_pp": [
+        85.25,
+        91.5
+      ]
+    }
+  },
+  "inference": {
+    "backfill_seconds": 424.05,
+    "encoded": 45766,
+    "reused": 33387,
+    "query_ms_p50_p95": [
+      4.59,
+      5.91
+    ]
+  },
+  "pgvector": {
+    "postgres": "PostgreSQL 19.0 (PGlite 0.6.3) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.13 (e13ee988ce3d87a738dd8f3661d02223308c412a), 32-bit",
+    "pgvector": "0.8.7",
+    "documents": 79153,
+    "table_bytes": 130088960,
+    "node": "v24.9.0",
+    "dimensions": 384,
+    "load_ms": 7909.6810000000005,
+    "sql": "SELECT id, embedding <=> $1::vector AS distance FROM docs ORDER BY distance, id DESC LIMIT 50",
+    "plan": [
+      "Limit  (cost=19490.82..19490.94 rows=50 width=12)",
+      "  ->  Sort  (cost=19490.82..19688.70 rows=79153 width=12)",
+      "        Sort Key: ((embedding <=> $1::vector)), id DESC",
+      "        ->  Seq Scan on docs  (cost=0.00..16861.41 rows=79153 width=12)"
+    ],
+    "warmup": 3,
+    "repetitions": 1,
+    "queries": 436,
+    "samples": 436,
+    "p50_ms": 69.64159999999902,
+    "p95_ms": 108.85900000000402
+  },
+  "numpy": {
+    "n": 436,
+    "first": 436,
+    "order10": 436,
+    "set10": 436
+  },
+  "probes": {
+    "pairs": 280,
+    "disagreements": 5,
+    "terms": {
+      "n": 16,
+      "success3": {
+        "date": 11,
+        "relevance": 16,
+        "partial": 16,
+        "vector": 15,
+        "hybrid": 16
+      },
+      "relevant_slots": {
+        "date": 14,
+        "relevance": 43,
+        "partial": 43,
+        "vector": 38,
+        "hybrid": 44
+      },
+      "hybrid_vs_partial": {
+        "gains": 0,
+        "losses": 0,
+        "sign_test_p": 1
+      }
+    },
+    "all": {
+      "n": 32,
+      "success3": {
+        "date": 12,
+        "relevance": 17,
+        "partial": 21,
+        "vector": 23,
+        "hybrid": 26
+      },
+      "relevant_slots": {
+        "date": 15,
+        "relevance": 44,
+        "partial": 50,
+        "vector": 52,
+        "hybrid": 58
+      },
+      "hybrid_vs_partial": {
+        "gains": 5,
+        "losses": 0,
+        "sign_test_p": 0.0625
+      }
+    },
+    "questions": {
+      "n": 16,
+      "success3": {
+        "date": 1,
+        "relevance": 1,
+        "partial": 5,
+        "vector": 8,
+        "hybrid": 10
+      },
+      "relevant_slots": {
+        "date": 1,
+        "relevance": 1,
+        "partial": 7,
+        "vector": 14,
+        "hybrid": 14
+      },
+      "hybrid_vs_partial": {
+        "gains": 5,
+        "losses": 0,
+        "sign_test_p": 0.0625
+      }
+    },
+    "empty": {
+      "n": 15,
+      "success3": {
+        "date": 0,
+        "relevance": 0,
+        "partial": 5,
+        "vector": 7,
+        "hybrid": 9
+      },
+      "relevant_slots": {
+        "date": 0,
+        "relevance": 0,
+        "partial": 7,
+        "vector": 11,
+        "hybrid": 13
+      },
+      "hybrid_vs_partial": {
+        "gains": 4,
+        "losses": 0,
+        "sign_test_p": 0.125
+      }
+    },
+    "controls": {
+      "n": 4,
+      "success3": {
+        "date": 0,
+        "relevance": 0,
+        "partial": 0,
+        "vector": 0,
+        "hybrid": 0
+      },
+      "relevant_slots": {
+        "date": 0,
+        "relevance": 0,
+        "partial": 0,
+        "vector": 0,
+        "hybrid": 0
+      },
+      "hybrid_vs_partial": {
+        "gains": 0,
+        "losses": 0,
+        "sign_test_p": 1
+      },
+      "nonempty": {
+        "date": 0,
+        "relevance": 0,
+        "partial": 3,
+        "vector": 4,
+        "hybrid": 4
+      }
+    },
+    "empty_with_summary": {
+      "n": 15,
+      "success3": {
+        "date": 0,
+        "relevance": 0,
+        "partial": 8,
+        "vector": 11,
+        "hybrid": 12
+      },
+      "relevant_slots": {
+        "date": 0,
+        "relevance": 0,
+        "partial": 10,
+        "vector": 17,
+        "hybrid": 19
+      }
+    }
+  },
+  "lexical_ms_p50_p95": {
+    "date": [
+      33.43,
+      63.78
+    ],
+    "relevance": [
+      15.18,
+      65.22
+    ],
+    "partial": [
+      112.97,
+      223.07
+    ]
+  }
+}

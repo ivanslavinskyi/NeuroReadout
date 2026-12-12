@@ -1,0 +1,33 @@
+{
+  "lexical": {
+    "success3": 19,
+    "relevant_slots": 37
+  },
+  "vector": {
+    "success3": 23,
+    "relevant_slots": 56,
+    "precision_delta_pp": 26.39,
+    "ci95_pp": [
+      11.08,
+      43.06
+    ]
+  },
+  "hybrid": {
+    "success3": 23,
+    "relevant_slots": 58,
+    "precision_delta_pp": 29.17,
+    "ci95_pp": [
+      13.89,
+      44.44
+    ]
+  },
+  "question": {
+    "success3": 18,
+    "relevant_slots": 43,
+    "precision_delta_pp": 8.33,
+    "ci95_pp": [
+      -8.33,
+      25.0
+    ]
+  }
+}

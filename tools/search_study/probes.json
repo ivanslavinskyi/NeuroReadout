@@ -1,0 +1,44 @@
+{
+  "terms": [
+    "glioblastoma survival",
+    "temozolomide resistance",
+    "amyloid PET",
+    "Parkinson freezing of gait",
+    "resting state functional connectivity",
+    "diffusion MRI tractography",
+    "seizure prediction",
+    "childhood absence epilepsy",
+    "glioma IDH mutation",
+    "recurrent GBM immunotherapy",
+    "ALS speech biomarkers",
+    "Lewy body dementia hallucinations",
+    "fetal brain MRI",
+    "PET neuroinflammation imaging",
+    "nocturnal seizure detection",
+    "temporal lobe epilepsy surgery"
+  ],
+  "questions": [
+    "How long do people live with glioblastoma",
+    "Does taking out more of a low grade glioma affect survival",
+    "Can a blood test detect Alzheimer disease before symptoms start",
+    "What helps family members caring for someone with dementia feel less stressed",
+    "Can brain scans predict recovery of speech after stroke",
+    "How does lack of sleep change connections between brain regions",
+    "Can we predict when someone will have a seizure",
+    "Does a high fat diet help children whose seizures do not respond to medication",
+    "Can an MRI tell if a glioma has come back or if radiation caused the changes",
+    "How do surgeons protect speech during awake surgery for glioma",
+    "Can changes in handwriting be an early sign of Parkinson disease",
+    "Does exercise slow memory decline in people with mild cognitive impairment",
+    "How much does head movement affect fMRI results in children",
+    "Can brain scans reveal lasting changes after a concussion",
+    "How often do seizures come back after people stop taking epilepsy medication",
+    "Does vagus nerve stimulation reduce seizures in adults with drug resistant epilepsy"
+  ],
+  "controls": [
+    "zqxvnbmflorp",
+    "forecasting rainfall on the surface of Mars",
+    "mortgage refinancing interest rates",
+    "glioblastoma treatment in unicorns"
+  ]
+}
