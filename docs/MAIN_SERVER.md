@@ -1,8 +1,74 @@
 # NeuroReadout on MainServer
 
+## 12 December 2026 — semantic discovery
+
+The web and semantic services run release
+`/opt/neuroreadout/releases/20261212-semantic-4cd4711` from application commit
+`4cd4711eb60e97364571a58d9fc322f31f2e8953`. Activated at 19:17 UTC
+(20:17 Europe/Zurich) after [all four CI jobs](https://github.com/ivanslavinskyi/NeuroReadout/actions/runs/49014690497)
+passed. Linux passed 747 tests with eight skips and Windows passed 746
+with nine skips. The separate native pgvector job passed all 93 tests.
+Chromium and WebKit exercised the new flows as well as existing browser checks.
+
+The web flag lives in
+`/etc/systemd/system/neuroreadout-web.service.d/50-discovery.conf`.
+The publishing worker kept its PID. SQLite remains authoritative at schema
+12. A separate PostgreSQL 17 instance with pgvector holds a rebuildable
+projection of 79,153 public papers at revision 58,109 at launch. A timer
+checks for updates every five minutes after each pass. Service layout and
+refresh procedures are in [semantic operations](../deploy/mainserver/semantic-operations.md).
+
+Production HTTPS checks covered the example question, retry after zero
+results, source and human-study filters, PMID routing, no suggestions for
+unrecognized text, blocked requests, related papers, four-way Compare,
+Library selection and exclusions, Methodology, Privacy, RSS and health.
+Desktop Chromium at 1440 px and mobile WebKit at 390 px passed in light
+and dark mode respectively. Six concurrent HTTPS searches all returned
+ten results in 584–1,032 ms. Warm loopback web p95 for the example question
+was 308 ms and for a source- and topic-filtered glioblastoma query 277 ms
+(12 sequential calls each). Home page p95 was 65 ms before and 59 ms after
+the switch (20 calls each). These short checks do not establish capacity
+under sustained traffic. Before activation, stopping the isolated database
+returned 503 from the ranker while the original web health check stayed 200.
+The index and ranker recovered.
+
+The [release probes](../tools/search_study/release-4cd4711.json) record
+the first three IDs and accepted matches for the fixed
+[offline prompts](../tools/search_study/probes.json). The three ranking
+modules matched the deployed SHA-256 hashes. Two independent AI reviewers
+had to agree on direct relevance from original titles and keywords.
+77 positions reused existing judgments and 19 new pairs were reviewed
+without the ranks. At least one relevant result appeared in the first
+three for 10/16 questions versus 1/16 with standard search, including
+9/15 previously empty searches. Standard relevance and discovery each
+covered 16/16 short terms. All four negative controls returned no papers.
+Some phrase boosts were developed on these prompts. Reader outcomes
+and performance on unseen prompts remain unmeasured.
+
+### Rollback of this release
+
+The root-only deployment directory contains a consistent SQLite backup
+verified by `quick_check`, the manifest, previous release link target,
+preflight results and activation record. For this specific rollout run
+the following commands on MainServer as root.
+
+```bash
+cd /root/neuroreadout-deploy-20261212-semantic-4cd4711
+python3 -B switch.py rollback
+curl -fsS https://neuroreadout.com/health
+```
+
+The helper checks the current release, removes the matching flag override,
+switches the web link back to `20261212-pending-linked-8b8f904` and restarts
+only the web service. Manual and automatic rollback paths were rehearsed
+on temporary links with simulated HTTP and service restarts. Check regular
+search and follow [the service shutdown procedure](../deploy/mainserver/semantic-operations.md#rollback)
+if the optional stack should also stop. Preserve the live catalogue and any
+articles published since release.
+
 ## 12 December 2026 — linked versions in generation status
 
-Active release: `/opt/neuroreadout/releases/20261212-pending-linked-8b8f904`,
+Release at that rollout: `/opt/neuroreadout/releases/20261212-pending-linked-8b8f904`,
 application commit `8b8f9046db1ae003a59a351e0d2f0dcc20f7f9eb` (implementation
 `813e741662c1fd7e4be6b7fff5cc8b1bd9cd26f6`). Activated at 09:38 UTC
 (10:38 Europe/Zurich), after Linux, Windows and browser CI passed.
