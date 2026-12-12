@@ -47,7 +47,7 @@ from source_queries import collection_queries
 from automation_config import Options as AutomationOptions, read_options, save_options
 from relevance import RELATION_RULES
 from analytics_config import AnalyticsForm, read_analytics, save_analytics, public_measurement_id, content_security_policy
-from pending_generation import breakdown as pending_breakdown, group_condition as pending_group_condition
+from pending_generation import breakdown as pending_breakdown, group_condition as pending_group_condition, linked_version
 
 templates = Jinja2Templates(directory=str(ROOT / 'templates'))
 
@@ -537,6 +537,7 @@ def create_app(settings=None, db_store=None):
                     publication_date=article.publication_date.isoformat() if article.publication_date else None,
                     date_precision=article.date_precision,
                     revision=article.revision, ai_status=article.ai_status, attempts=article.attempts,
+                    generation_link=linked_version(article),
                     last_error=article.last_error, manual_edit=article.manual_edit, manual_metadata=article.manual_metadata,
                     is_hidden=article.is_hidden, previous_content=bool(article.previous_content),
                     needs_source_refresh=needs_source_refresh(article),
@@ -547,7 +548,7 @@ def create_app(settings=None, db_store=None):
 
     @app.get('/api/admin/articles', dependencies=[Depends(current_admin)])
     def admin_articles(q: str = Query('', max_length=200), status: Literal['', 'pending', 'ready', 'failed', 'hidden'] = '', topic_status: Literal['','unassessed','matched','out_of_scope','insufficient_information']='',
-                       pending_group: Literal['', 'new', 'archive', 'updates'] = '',
+                       pending_group: Literal['', 'new', 'archive', 'updates', 'linked'] = '',
                        identifier: str = Query('', max_length=300), category_id: int | None = Query(None, ge=1),
                        source: Literal['', 'PubMed', 'arXiv'] = '',
                        publication: Literal['', 'public', 'excluded', 'legacy'] = '',

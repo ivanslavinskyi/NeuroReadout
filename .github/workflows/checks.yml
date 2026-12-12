@@ -36,3 +36,4 @@ jobs:
       - run: python -m playwright install --with-deps chromium webkit
       - run: python tools/review_browser.py
       - run: python tools/review_support.py
+      - run: python tools/review_pending.py

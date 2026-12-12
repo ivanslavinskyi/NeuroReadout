@@ -120,12 +120,19 @@
     header.append(headings); table.append(header, body); if (data.results.length) root.append(table);
     for (const article of data.results) {
       const row = element('tr', null, 'admin-row'), info = element('td');
-      info.append(element('h3', article.title), element('p', `#${article.id} · ${article.source} · Generation: ${article.ai_status} · ${article.topic_status || 'Not assessed'}${article.topic_override ? ' · Manual topics' : ''}${article.is_hidden ? ' · Hidden' : ''}${article.manual_edit ? ' · Manual content' : ''}${article.last_error ? ' · ' + article.last_error : ''}`));
+      const generationState = article.generation_link ? (article.generation_link.covered ? 'covered' : 'linked') : article.ai_status;
+      info.append(element('h3', article.title), element('p', `#${article.id} · ${article.source} · Generation: ${generationState} · ${article.topic_status || 'Not assessed'}${article.topic_override ? ' · Manual topics' : ''}${article.is_hidden ? ' · Hidden' : ''}${article.manual_edit ? ' · Manual content' : ''}${article.last_error ? ' · ' + article.last_error : ''}`));
+      if (article.generation_link) {
+        const peer = article.generation_link, notice = element('p', null, 'small');
+        const link = element('a', `${peer.source} #${peer.id}`); link.href = '/admin?article=' + peer.id;
+        notice.append(document.createTextNode(peer.covered ? 'Already processed as ' : 'Waiting for preferred version '), link);
+        info.append(notice);
+      }
       info.append(element('p', article.in_collection ? 'Public collection' : article.collection_notice, 'small muted'));
       const button = element('button', 'Edit', 'secondary'); button.addEventListener('click', () => guarded(button, () => openArticle(article.id)));
       const topic = element('td'), state = element('td'), published = element('td', article.date_label), actions = element('td');
       topic.append(element('span', article.category_name || 'Unassigned', 'topic-label topic-' + article.category_id));
-      state.append(element('span', article.is_hidden ? 'hidden' : article.ai_status, 'state-label state-' + (article.is_hidden ? 'hidden' : article.ai_status)));
+      state.append(element('span', article.is_hidden ? 'hidden' : generationState, 'state-label state-' + (article.is_hidden ? 'hidden' : generationState)));
       actions.append(button); row.append(info, topic, state, published, actions); body.append(row);
     }
   }
@@ -181,7 +188,9 @@
     form.elements.topic_reason.value = article.topic_reason || '';
     $('#topic-assessment-info').textContent = `Rules: ${article.topic_policy_version || 'Not assessed'}${article.topic_pending && !article.topic_override ? ' · Awaiting assessment before publication' : ''}`;
     $('#article-discovery').textContent = article.discovery_queries.map(q => `${q.source}: ${q.query}`).join('\n') || 'Discovery queries were not recorded for this older material.';
-    $('#article-state').textContent = `${article.ai_status} · ${article.manual_edit ? 'Manual content protected' : 'Automatic content'} · ${article.manual_metadata ? 'Manual metadata protected' : 'Source metadata'}${article.last_error ? ' · ' + article.last_error : ''}`;
+    const peer = article.generation_link;
+    const generationState = peer ? `${peer.covered ? 'Already processed as' : 'Waiting for preferred version'} ${peer.source} #${peer.id}` : article.ai_status;
+    $('#article-state').textContent = `${generationState} · ${article.manual_edit ? 'Manual content protected' : 'Automatic content'} · ${article.manual_metadata ? 'Manual metadata protected' : 'Source metadata'}${article.last_error ? ' · ' + article.last_error : ''}`;
     $('#article-preview').href = article.path;
     $('#article-source').hidden = !article.url; $('#article-source').href = article.url || '#';
     $('#article-state').textContent += ' · ' + article.attempts + '/3 content attempts · ' + (article.ai_model || 'Legacy summary');
@@ -297,11 +306,12 @@
       node.append(icon, element('strong', String(count)), element('span', label)); metrics.append(node);
     }
     const pending = stats.pending_breakdown, pendingMetrics = $('#pending-metrics'); pendingMetrics.replaceChildren();
-    $('#pending-total').textContent = `${stats.statuses.pending || 0} total pending`;
+    $('#pending-total').textContent = `${pending.new + pending.archive + pending.updates} pending · ${pending.linked} linked ${pending.linked === 1 ? 'version' : 'versions'}`;
     for (const [group, label, description] of [
       ['new', 'New arrivals pending', 'First summaries of daily source arrivals.'],
       ['archive', 'Archive pending', 'First summaries of other collected papers.'],
-      ['updates', 'Updates pending', 'Refreshes of existing summaries.']
+      ['updates', 'Updates pending', 'Refreshes of existing summaries.'],
+      ['linked', 'Linked versions', 'Already processed in another source, or waiting for its preferred version.']
     ]) {
       const node = element('a', null, 'panel metric pending-metric');
       node.href = '/admin?status=pending&pending_group=' + group; node.dataset.pendingGroup = group;
