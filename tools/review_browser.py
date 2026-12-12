@@ -418,8 +418,8 @@ def main():
                 }""")
                 page.locator('[data-tab=status]').click()
                 expect(page.locator('#status-metrics .metric')).to_have_count(4,timeout=20000)
-                expect(page.locator('#pending-metrics .metric')).to_have_count(3)
-                for group in ('new', 'archive', 'updates'):
+                expect(page.locator('#pending-metrics .metric')).to_have_count(4)
+                for group in ('new', 'archive', 'updates', 'linked'):
                     expect(page.locator(f'[data-pending-group={group}]')).to_have_attribute('href',f'/admin?status=pending&pending_group={group}')
                 expect(page.locator('#status-metrics a').filter(has_text='Public collection')).to_have_attribute('href','/admin?publication=public')
                 expect(page.locator('#update-corpus')).to_contain_text('current',timeout=20000)
