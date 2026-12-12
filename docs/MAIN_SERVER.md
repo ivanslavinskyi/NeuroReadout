@@ -1,8 +1,45 @@
 # NeuroReadout on MainServer
 
+## 12 December 2026 — linked versions in generation status
+
+Active release: `/opt/neuroreadout/releases/20261212-pending-linked-8b8f904`,
+application commit `8b8f9046db1ae003a59a351e0d2f0dcc20f7f9eb` (implementation
+`813e741662c1fd7e4be6b7fff5cc8b1bd9cd26f6`). Activated at 09:38 UTC
+(10:38 Europe/Zurich), after Linux, Windows and browser CI passed.
+
+Admin pending cards and their filters now use the worker's existing DOI
+representative rule to separate linked versions from new/archive/update groups.
+The summary reads **0 pending, 2 linked versions**. The linked list identifies
+arXiv record 106763 as covered by PubMed 40048, and 53173 by PubMed 26188, with
+links to those records. Waiting for a viable preferred version is distinguished
+from already generated content. Hidden or exhausted preferred versions, ambiguous
+DOI groups and explicit regeneration preserve the existing fallback behavior.
+Stored AI statuses and source records are not rewritten; the all-status pending
+filter is labelled "Pending / linked" to make its broader scope explicit.
+
+Validation: 656 Python tests passed, six skipped, five subtests passed. Focused
+tests cover the linked partition, matching drill-downs, live details, overrides
+and fallback. Chromium pending acceptance is now included in CI. Local general
+WebKit acceptance passed on retry after a transient navigation-time fetch error;
+the final GitHub browser job passed. Authenticated production checks covered both
+themes at 390/1440px, counts, all four filters, covered labels and the link to the
+ready PubMed editor, with no overflow or JavaScript errors. The temporary admin
+session was logged out after verification.
+
+Only the web service restarted (PID 3855979); worker PID 3681300 and the publishing
+timer remain active. The four involved source records matched the pre-release
+snapshot exactly. Public pages and both sitemap endpoints returned 200; the
+published FPGL version remains indexable and its preserved preprint remains
+`noindex,follow`. No generation, content publication, schema or crawler-policy
+change was made. The backup (SQLite quick_check passed), original article rows,
+checksums and activation record are under
+`/root/neuroreadout-deploy-20261212-pending-linked/`. Local browser/HTTPS evidence
+is under `.audit-local/deploy-20261212-pending-linked/`. Rollback only requires
+switching to the prior retained release and restarting the web service.
+
 ## 11 December 2026 — support portrait and PayPal profile link
 
-Active release: `/opt/neuroreadout/releases/20261211-support-portrait-7eb56c2`,
+Release at that rollout: `/opt/neuroreadout/releases/20261211-support-portrait-7eb56c2`,
 application commit `7eb56c25f15cf7493a6e6f7ef06e615e6ebee5eb`.
 Activated at 18:52 UTC (19:52 Europe/Zurich) after Linux, Windows and browser CI
 passed. Support revision 4 adds the existing author portrait; About revision 8
@@ -304,7 +341,7 @@ release's `release-manifest.json`. The application runtime is Python 3.12.3.
 | Server | MainServer / `UkraineDirektServer`, `91.98.167.23` |
 | Canonical origin | `https://neuroreadout.com` |
 | Service user | `neuroreadout` (system account, no login shell) |
-| Release | `/opt/neuroreadout/releases/20261211-support-portrait-7eb56c2` |
+| Release | `/opt/neuroreadout/releases/20261212-pending-linked-8b8f904` |
 | Active release | `/opt/neuroreadout/current` |
 | Python environment | `/opt/neuroreadout/venv` |
 | Private configuration | `/etc/neuroreadout/app.env`, root:neuroreadout 0640 |
