@@ -10,6 +10,8 @@ class RequestBodyLimit:
         if scope['type'] != 'http' or scope['method'] not in ('POST', 'PUT', 'PATCH'):
             return await self.app(scope, receive, send)
         limit = 5 * 1024 * 1024 if scope.get('path') == '/api/admin/pages/media' and scope['method'] == 'POST' else self.limit
+        if scope.get('path') == '/api/discovery':
+            limit = 8192
         length = dict(scope.get('headers', [])).get(b'content-length')
         try:
             if length is not None and (int(length) < 0 or int(length) > limit):

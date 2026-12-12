@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% block head %}{% if semantic_enabled %}{% include 'partials/discovery_assets.html' %}{% endif %}{% endblock %}
 {% block content %}
 <section class="hero page-heading">
   <div><h1>Library</h1><p>Keep papers for your work, organize collections, and return to your notes.</p><p class="small muted">Stored in this browser. Back up your library before changing browsers or clearing browser data.</p></div>
@@ -29,6 +30,28 @@
 
   <section class="library-content" aria-labelledby="library-view-title">
     <div class="library-view-heading"><h2 id="library-view-title" tabindex="-1">All saved papers</h2><p id="library-view-description" class="muted">Papers you chose to keep. Add a collection or a note to remember why they matter.</p></div>
+    {% if semantic_enabled %}
+    <details id="library-discovery" class="discovery discovery-library" hidden>
+      <summary>{% include 'partials/discovery_icon.html' %} Discover from your library <span class="discovery-new">New</span><img class="icon explorer-arrow" src="/static/icons/arrow.svg" alt=""></summary>
+      <p>Choose up to three saved papers from this view. Only their catalogue IDs are sent to NeuroReadout when you select Find related papers. Notes and collection names stay in this browser.</p>
+      <div id="discovery-filter-wrap" hidden>
+        <label for="discovery-filter">Filter saved titles</label>
+        <input id="discovery-filter" type="search" autocomplete="off">
+      </div>
+      <fieldset id="discovery-choices">
+        <legend class="sr-only">Choose up to three saved papers</legend>
+        <div id="discovery-list"></div>
+        <p class="small muted" id="discovery-no-match" hidden>No saved titles match this filter.</p>
+      </fieldset>
+      <div class="library-discovery-actions">
+        <button type="button" id="library-discover-submit" aria-controls="library-discovery-results" disabled>Find related papers</button>
+        <span id="discovery-selected" role="status" class="small muted"></span>
+        <a href="/methodology/#semantic-search" referrerpolicy="no-referrer">How it works</a>
+      </div>
+      <p class="discovery-status" role="status"></p>
+      <div id="library-discovery-results" class="discovery-results" hidden></div>
+    </details>
+    {% endif %}
     <div class="results-toolbar">
       <p id="library-status" role="status" class="muted"></p>
       <div class="toolbar-actions">

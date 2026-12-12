@@ -8,6 +8,32 @@ See the [December 2026 offline study of search and related papers](PGVECTOR_STUD
 for experimental rankings, limitations and pilot criteria. The public search
 contract below remains unchanged.
 
+## Semantic discovery
+
+When `SEMANTIC_ENABLED=1`, the feed offers a separate English question box
+and a way to retry an empty keyword search. The [discovery API](API.md)
+also powers three related papers with a Compare link and suggestions from
+one to three explicitly selected saved papers. Regular feed totals,
+pagination, exact lookup, exports, saved searches and RSS use the standard
+query below. A ranked selection has no total or next page.
+
+The local MiniLM encoder represents the question or each original title
+and its keywords as a normalized 384-dimensional vector. PostgreSQL applies
+the selected filters before exact cosine retrieval over the public projection.
+The ranker combines vector and partial FTS5/BM25 ranks with reciprocal rank
+fusion. A small set of English intent rules boosts specific scholarly phrases
+such as “seizure forecasting”. Vocabulary checks and similarity thresholds
+can return no suggestions, including for misspellings or unfamiliar terms.
+Scores do not quantify evidence quality. Compare offline measurements only
+with the corresponding experimental settings.
+
+The service precomputes neighbors for the twelve newest indexed IDs per
+revision and caches other articles as requested. Library suggestions alternate
+between seeds. The browser further removes saved and read papers. Cached IDs
+are checked against the live catalogue. A publication can take one refresh
+cycle to appear. A failed search service leaves ordinary catalogue routes
+available. See [deployment, refresh and rollback](../deploy/mainserver/semantic-operations.md).
+
 ## Queries and compatibility
 
 `q` accepts up to 200 characters. Input is normalized to NFC before parsing, so

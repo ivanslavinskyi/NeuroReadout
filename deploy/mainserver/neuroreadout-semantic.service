@@ -1,0 +1,29 @@
+[Unit]
+Description=NeuroReadout local semantic ranking
+After=neuroreadout-semantic-pg.service
+Wants=neuroreadout-semantic-pg.service
+
+[Service]
+User=neuroreadout
+Group=neuroreadout
+WorkingDirectory=/opt/neuroreadout/semantic-current
+EnvironmentFile=/etc/neuroreadout-semantic/service.env
+ExecStart=/opt/neuroreadout/semantic-venv/bin/python -m uvicorn semantic_service:app --host 127.0.0.1 --port 3301 --workers 1 --no-access-log --no-proxy-headers --limit-concurrency 12 --timeout-keep-alive 2
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=/etc/neuroreadout
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=1536M
+CPUQuota=150%
+TasksMax=96
+
+[Install]
+WantedBy=multi-user.target

@@ -19,6 +19,32 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
       - run: python -m pip check
+  semantic:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: pgvector/pgvector@sha256:daa6fb8da6420762abb3c120329cc5718851dc0eedff0e7cfbdbf88f0d3dd5a2
+        env:
+          POSTGRES_DB: semantic_test
+          POSTGRES_PASSWORD: test_fixture
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d semantic_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements-semantic.txt -r requirements-dev.txt
+      - run: python -m pip check
+      - run: python -m pytest -q tests/test_semantic_rank.py tests/test_discovery.py
+        env:
+          SEMANTIC_TEST_DSN: postgresql://postgres:test_fixture@127.0.0.1:${{ job.services.postgres.ports[5432] }}/semantic_test
   browser:
     # Playwright 1.58 supports Ubuntu 24.04; ubuntu-latest can advance beyond it.
     runs-on: ubuntu-24.04
@@ -37,3 +63,4 @@ jobs:
       - run: python tools/review_browser.py
       - run: python tools/review_support.py
       - run: python tools/review_pending.py
+      - run: python tools/review_discovery.py

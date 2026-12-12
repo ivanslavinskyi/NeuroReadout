@@ -20,6 +20,7 @@ The machine-readable schema is available at `/openapi.json`. Interactive Swagger
 | `GET /page-media/{filename}` | Uploaded image, public only when referenced by a published page; otherwise requires an admin session and returns 404 to anonymous visitors |
 | `GET /health` | Database schema readiness and application version |
 | `GET /api/articles` | `{total, offset, limit, results}` |
+| `POST /api/discovery` | Optional same-site semantic search and paper suggestions, described below |
 | `GET /api/articles/{id}` | One visible article with plain citation |
 | `GET /api/articles/count-today` | `{count}` of visible catalogue records first added today in UTC; legacy records fall back to stored addition date |
 | `GET /api/categories` | Topics and visible canonical record counts |
@@ -39,6 +40,38 @@ RSS ignores pagination, limit and sort values, using a fixed maximum of 50 ready
 Hidden and unknown articles return 404, including citation routes. Alias IDs resolve to the canonical record in the API and redirect in HTML. CSV neutralizes spreadsheet formula prefixes. Citation exports always use original scientific titles and strip line breaks from bibliographic values.
 
 CSV includes all seven research-fact fields, controlled tags and `content_version`. Array cells contain JSON arrays of stable IDs; null facts are empty cells and legacy version 0 remains the literal `0`.
+
+## Semantic discovery
+
+Send JSON in a POST body of up to 8 KiB. This UI endpoint is excluded
+from the generated schema. It accepts one of the following requests.
+
+```json
+{"mode":"search","q":"Can we predict when someone will have a seizure?","filters":{"source":"PubMed"}}
+```
+
+```json
+{"mode":"related","ids":[88484]}
+```
+
+```json
+{"mode":"library","ids":[88484,83104]}
+```
+
+Search accepts up to 200 characters and 20 words. Related takes one public ID.
+Library takes one to three distinct public IDs selected by the reader.
+Optional filters are `source`, `keyword`, `category_id`, `method`, `condition`,
+`study_design` and `study_system`. Responses contain `mode`, `papers` and
+`exact_url`. Search returns up to 10 public papers, related up to 3, and Library
+up to 20 candidates before local exclusions. Each entry includes a short
+`reason`. A recognized identifier or quoted query returns an empty list
+and a relative URL for standard search. Otherwise `exact_url` is null.
+
+Responses use `private, no-store`. Disabled discovery returns 404, cross-site
+browser calls 403, oversized requests 413 and invalid input 422. The web
+process allows 45 requests per minute per client address (429) and six
+concurrent ranking requests. Saturation, ranking failures or a changed
+catalogue during hydration return 503. Retry later or use standard search.
 
 ## Authentication
 

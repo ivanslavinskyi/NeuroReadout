@@ -291,7 +291,7 @@
     if (state) {
       document.querySelectorAll('.save-button').forEach(control => {
         const saved = !!state.library[control.dataset.id]?.saved;
-        control.setAttribute('aria-pressed', String(saved)); control.textContent = saved ? 'Saved' : control.closest('[data-detail-id]') ? 'Save to library' : 'Save';
+        control.setAttribute('aria-pressed', String(saved)); control.textContent = saved ? 'Saved' : control.closest('[data-article]') ? 'Save' : 'Save to library';
         control.title = saved ? 'Organize or remove this saved paper' : 'Save to Library on this browser';
         if (saved) control.setAttribute('aria-haspopup', 'dialog'); else control.removeAttribute('aria-haspopup');
       });
@@ -528,6 +528,7 @@
       $('#library-recovered').textContent = `Recovered ${recoveredCount} paper(s) with notes or collections in Saved. Existing read marks were kept.`;
     }
     renderNavigation(info.state); renderPicker();
+    if ($('#library-discovery')) document.dispatchEvent(new Event('neuro:library-view'));
     if (noteDraft && info.state) {
       const entry = info.state.library[noteDraft.id];
       noteConflict.hidden = (entry?.note || '') === noteDraft.original && (!noteDraft.wasSaved || !!entry?.saved);
@@ -622,6 +623,7 @@
 
   document.addEventListener('neuro:workspace', refresh);
   document.addEventListener('neuro:feed-appended', () => sync(store.inspect().state));
+  document.addEventListener('neuro:discovery-cards', () => sync(store.inspect().state));
   window.addEventListener('storage', event => {
     if (event.key === null || event.key === store.key || store.legacyKeys?.includes(event.key)) refresh();
   });

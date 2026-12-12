@@ -3,6 +3,7 @@
 <link rel="alternate" type="application/rss+xml" title="Research feed" href="/rss.xml{% if follow_query %}?{{ follow_query }}{% endif %}">
 <link rel="stylesheet" href="/static/feed.css">
 <script src="/static/feed.js" defer></script>
+{% if semantic_enabled %}{% include 'partials/discovery_assets.html' %}{% endif %}
 {% endblock %}
 {% block content %}
 <section class="hero feed-intro">
@@ -28,6 +29,28 @@
   <div class="aside-note"><a href="/methodology/">Sources and summaries →</a>{% if not topic %}<p><a href="/support/">Support NeuroReadout →</a></p>{% endif %}</div>
 </aside>
 <section class="feed" aria-label="Research feed" id="research-feed" data-view="cards" data-offset="{{ filters.offset }}" data-limit="{{ filters.limit }}" data-total="{{ total }}">
+{% if semantic_enabled %}
+<section class="discovery discovery-search" id="semantic-search" aria-labelledby="semantic-title" data-nosnippet hidden>
+  <div class="discovery-heading">
+    <h2 id="semantic-title">{% include 'partials/discovery_icon.html' %} Semantic search <span class="discovery-new">New</span></h2>
+    <a href="/methodology/#semantic-search">How it works</a>
+  </div>
+  <p id="semantic-hint">Vector search finds papers by meaning, even when authors use different words.</p>
+  <form id="semantic-form" role="search" aria-label="Semantic search" autocomplete="off">
+    <label for="semantic-query" class="sr-only">Research question in English</label>
+    <input id="semantic-query" type="search" placeholder="Ask a question in English" value="{{ filters.q }}" maxlength="200" required aria-describedby="semantic-hint semantic-help">
+    <button type="submit" id="semantic-submit" aria-controls="semantic-results">Find papers</button>
+  </form>
+  <div class="discovery-options">
+    {% set example = 'Can we predict when someone will have a seizure?' %}
+    <button type="button" id="semantic-example" data-query="{{ example }}">Try “{{ example }}”</button>
+    <button type="button" id="semantic-filters" aria-controls="research-explorer">Filters</button>
+  </div>
+  <p id="semantic-help" class="sr-only">Up to 20 words. Uses the topic, source, keyword and study filters below. Quoted phrases and identifiers open the standard search.</p>
+  <p class="discovery-status" role="status"></p>
+  <div id="semantic-results" class="discovery-results" hidden></div>
+</section>
+{% endif %}
 <details id="research-explorer" class="research-explorer">
   <summary aria-controls="explorer-content"><span class="explorer-icon"><img class="icon" src="/static/icons/filters.svg" alt=""></span><span class="explorer-title">Explore research<small>Topics, search &amp; filters{% if active_filters %} · {{ active_filters|length }} applied{% endif %}</small></span><img class="icon explorer-arrow" src="/static/icons/arrow.svg" alt=""></summary>
   <div id="explorer-content" class="explorer-content">
@@ -36,6 +59,7 @@
 <p id="sort-help" class="small muted search-help">Relevance ranks the closest text matches first. Order applies to publication date and date added.</p>
 <div class="filter-apply-actions">
   <button id="apply-filters" type="submit">Apply filters</button>
+  {% if semantic_enabled %}<button id="semantic-apply" type="button" class="secondary" aria-controls="semantic-search" hidden>Apply to semantic search</button>{% endif %}
   <p id="filter-change-status" class="small muted" role="status">Choose Apply filters to update these results.</p>
 </div>
 </form>
@@ -44,7 +68,7 @@
 {% if filters.q and filters.qv == 1 %}<p class="small muted">This saved link uses all-word matching. Submit Search to use quoted phrases.</p>{% endif %}
 {% if active_filters %}<nav class="active-filters" aria-label="Active research filters"><span class="small muted">Applied filters</span><ul>{% for filter in active_filters %}<li><a class="filter-chip" data-filter="{{ filter.key }}" href="{{ filter.remove_url }}" aria-label="Remove {{ filter.label }}: {{ filter.value }}">{{ filter.label }}: {{ filter.value }} <span aria-hidden="true">×</span></a></li>{% endfor %}</ul><a href="/" class="clear-filters">Clear all filters</a></nav>{% endif %}
 <div class="results-toolbar"><div class="feed-heading"><h2>{{ 'Matching papers' if active_filters else ('Latest papers' if filters.sort_by == 'date' and filters.order == 'desc' else 'Research papers') }}</h2><p><strong>{{ '{:,}'.format(total) }}</strong> papers{% if filters.q %} for “{{ filters.q }}”{% endif %}</p></div><div class="toolbar-actions"><details class="reading-tools"><summary><img class="icon" src="/static/icons/more.svg" alt="">Tools</summary><div class="reading-tools-panel"><button type="button" class="text-button" data-dialog-open="save-search-dialog"><img class="icon" src="/static/icons/bookmark.svg" alt="">Save search</button><a class="icon-button" aria-label="RSS for these results" href="/rss.xml{% if follow_query %}?{{ follow_query }}{% endif %}"><img class="icon" src="/static/icons/rss.svg" alt=""></a><details class="export-menu"><summary title="Export results"><img class="icon" src="/static/icons/download.svg" alt=""><span class="sr-only">Export results</span></summary><p>Up to 1,000 results from this position.</p><a href="/api/export/csv?{{ export_query }}">CSV</a> · <a href="/api/export/json?{{ export_query }}">JSON</a></details></div></details><div class="view-switch" role="group" aria-label="Results display" hidden><button type="button" class="secondary" data-feed-view="cards" aria-pressed="true" title="Cards"><img class="icon" src="/static/icons/grid.svg" alt=""><span class="sr-only">Cards</span></button><button type="button" class="secondary" data-feed-view="compact" aria-pressed="false" title="Compact list"><img class="icon" src="/static/icons/rows.svg" alt=""><span class="sr-only">Compact list</span></button></div></div></div>
-<div class="article-grid" id="feed-grid">{% for a in articles %}{{ card(a) }}{% else %}<div class="empty-state"><h2>No papers found</h2><p>Try fewer search terms or a different source.</p><a href="/">View all papers</a></div>{% endfor %}</div>
+<div class="article-grid" id="feed-grid">{% for a in articles %}{{ card(a) }}{% else %}<div class="empty-state"><h2>No papers found</h2><p>Try fewer search terms or a different source.</p>{% if semantic_enabled and filters.q and not exact_identity and '"' not in filters.q %}<button type="button" id="try-semantic" hidden>Try semantic search</button>{% endif %}<a href="/">View all papers</a></div>{% endfor %}</div>
 <div class="feed-navigation" id="feed-navigation">
   <nav class="pagination" id="feed-pagination" aria-label="Pagination">
     {% if prev %}<a class="button secondary" href="{{ prev }}" data-page-prev>← Previous</a>{% endif %}

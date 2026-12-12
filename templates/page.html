@@ -2,6 +2,25 @@
 {% block content %}
 <div class="prose-layout">
   <article class="prose cms-content"><h1>{{ heading }}</h1>{{ body_html|safe }}
+  {% if semantic_enabled and page == 'methodology' %}
+  <section id="semantic-search" class="semantic-method" aria-labelledby="semantic-method-title">
+    <h2 id="semantic-method-title">Semantic search and related research</h2>
+    <p>Ask a question in English, even if you do not know the terms the authors used. For example, <strong>“Can we predict when someone will have a seizure?”</strong> can lead to papers that use the phrase <em>seizure forecasting</em>.</p>
+    <p><a href="/#semantic-search">Try semantic search →</a></p>
+    <h3>How we find papers</h3>
+    <p>Our search combines word matching with a neural model called <a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2" rel="noopener noreferrer">MiniLM</a>. The model represents a question and each paper’s original title and keywords as lists of numbers called vectors. PostgreSQL with pgvector finds nearby vectors. Combining these matches with text ranking helps surface research that uses different terminology.</p>
+    <p>Semantic search returns a short ranked selection. Your applied topic, source and study filters still count. For an exact phrase, use double quotes. A DOI, PMID or arXiv ID opens the standard search. Use that search for a full list of matching records, exports, saved searches and RSS.</p>
+    <h3>From one paper to the next</h3>
+    <p><strong>Related research</strong> suggests other papers to read alongside the current one. Use <a href="/compare/">Compare</a> to check study populations, methods, outcomes and limitations side by side. In your <a href="/library/">Library</a>, you can choose up to three saved papers to guide a new set of suggestions.</p>
+    <p>Similarity reflects the topic. It does not measure study quality or agreement between findings. A paper on the risk of another seizure may address a different question from one forecasting its timing. Some relevant studies may be missed, especially recent additions while the index refreshes. Check the original sources.</p>
+  </section>
+  {% elif semantic_enabled and page == 'privacy' %}
+  <section id="discovery-privacy">
+    <h2>Semantic search and recommendations</h2>
+    <p>We process semantic search text and filters on our server. Related research uses the ID of the article you open. When you ask for suggestions from your Library, your browser sends only the selected paper IDs. Your notes, collection names and reading history stay in your browser.</p>
+    <p>The ranking model runs on our infrastructure. We do not send these requests to an external AI provider. The discovery endpoint receives the search text and selected IDs in the request body and does not save them to a reader profile. Please leave personal and medical details out of search questions.</p>
+  </section>
+  {% endif %}
   {% if page == 'privacy' and analytics_measurement_id %}
   <section id="analytics"><h2>Optional analytics</h2>
   <p>Google Analytics uses cookies to help us understand visits to public pages. Analytics loads automatically; the cookie notice is informational. You can disable analytics at any time using Cookie settings in the footer.</p>

@@ -1,0 +1,26 @@
+[Unit]
+Description=Refresh NeuroReadout public vector projection
+After=neuroreadout-semantic-pg.service
+Wants=neuroreadout-semantic-pg.service
+
+[Service]
+Type=oneshot
+User=neuroreadout
+Group=neuroreadout
+WorkingDirectory=/opt/neuroreadout/semantic-current
+EnvironmentFile=/etc/neuroreadout-semantic/index.env
+ExecStart=/opt/neuroreadout/semantic-venv/bin/python -u tools/build_semantic_index.py
+TimeoutStartSec=45min
+TimeoutStopSec=60s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=/etc/neuroreadout
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+MemoryMax=2G
+CPUQuota=125%
+TasksMax=96
+Nice=10

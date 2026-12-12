@@ -33,7 +33,8 @@ from rss import rss_document
 from topic_colors import topic_styles
 from queries import Filters, article_query, articles_by_ids, citation, csv_cell
 from catalogue_cache import CatalogueCache, CatalogueBusy
-from search import search_presentations
+from search import identify, search_presentations
+from discovery import register_discovery
 from catalogue_copy import feed_description
 from feed_seo import feed_metadata
 from site_pages import published_pages, resolve_page, SUPPORT_RETURN_SLUGS, page_primary_link
@@ -198,6 +199,7 @@ def create_app(settings=None, db_store=None):
         context.setdefault('facet_definitions', DEFINITIONS)
         context.setdefault('filter_facets', FILTER_FACETS)
         context.setdefault('topic_relation_rules', RELATION_RULES)
+        context.setdefault('semantic_enabled', settings.semantic_enabled)
         with (nullcontext(db) if db is not None else db_store.session()) as page_db:
             context.setdefault('page_navigation', published_pages(page_db, footer_only=True))
             context.setdefault('navigation_topics', [dict(name=c.name, display_name=c.display_name)
@@ -208,6 +210,7 @@ def create_app(settings=None, db_store=None):
         return templates.TemplateResponse(request=request, name=name, context=context)
 
     register_page_routes(app, db_store, settings)
+    register_discovery(app, db_store, settings)
 
     @app.exception_handler(CatalogueBusy)
     async def catalogue_busy(request, exc):
@@ -216,6 +219,9 @@ def create_app(settings=None, db_store=None):
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request, exc):
+        if request.url.path == '/api/discovery':
+            return JSONResponse({'message': 'Check the search text, filters or selected papers.'},
+                                status_code=422, headers={'Cache-Control': 'private, no-store'})
         # Do not echo submitted content (including malformed Unicode or secrets).
         def safe(value):
             return value.encode('utf-8', errors='replace').decode('utf-8') if isinstance(value, str) else value
@@ -328,6 +334,7 @@ def create_app(settings=None, db_store=None):
             page_size_fields.pop('category_id', None)
         response = render(request, 'feed.html', db=db, **feed_meta, description=feed_description(topic), topic=topic, filters=filters, total=total,
                       recent_counts=arrivals,
+                      exact_identity=identify(filters.q) if settings.semantic_enabled and filters.q and not total else None,
                       active_filters=active_filters,
                       saved_query=saved_query,
                       follow_query=follow_query, follow_name=' · '.join(filter(None, [filters.q or filters.keyword, topic.display_name if topic else next((c['display_name'] for c in topic_list if c['id'] == filters.category_id), ''), filters.source])) or 'All research',

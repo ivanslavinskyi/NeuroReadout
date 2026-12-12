@@ -21,6 +21,7 @@ class Settings:
     api_timeout: float = 60.0
     auto_daily_limit: int = 200
     auto_concurrency: int = 4
+    semantic_enabled: bool = False
 
     @classmethod
     def from_env(cls):
@@ -42,4 +43,5 @@ class Settings:
                    min(8000, max(600, int(os.getenv('MAX_OUTPUT_TOKENS', '8000')))),
                    min(180.0, max(10.0, float(os.getenv('OPENAI_TIMEOUT', '60')))),
                    min(100000, max(0, int(os.getenv('AUTO_DAILY_LIMIT', '200')))),
-                   min(32, max(1, int(os.getenv('AUTO_CONCURRENCY', '4')))))
+                   min(32, max(1, int(os.getenv('AUTO_CONCURRENCY', '4')))),
+                   semantic_enabled=os.getenv('SEMANTIC_ENABLED', '0') == '1')

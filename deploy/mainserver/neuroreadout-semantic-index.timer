@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh NeuroReadout semantic search after catalogue changes
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=5min
+AccuracySec=10s
+Unit=neuroreadout-semantic-index.service
+
+[Install]
+WantedBy=timers.target

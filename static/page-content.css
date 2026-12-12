@@ -3,6 +3,7 @@
 .cms-content > h1 + p,.cms-content > h1 + img + p { font-size:18px; line-height:1.8; }
 .cms-content h2 { margin-top:32px; }
 .cms-content h3 { margin-top:24px; }
+.semantic-method { scroll-margin-top: 6rem; margin-top: 2rem; border-top: 1px solid var(--border); }
 .cms-content ul,.cms-content ol { padding-left:25px; }
 .cms-content li { padding-left:4px; margin:6px 0; }
 .cms-content li p { margin:0; }
