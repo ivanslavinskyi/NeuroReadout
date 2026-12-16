@@ -9,8 +9,9 @@ request. No migration, Redis service or content regeneration is required.
 HTML rendering reuses the route's database session for navigation and analytics
 settings. It does not check out a second connection while holding the first.
 Before calling the catalogue cache, a topic route releases its lookup session.
-The cache acquires its admission lock **before** opening a database session.
-Waiting requests therefore do not consume the SQLAlchemy connection pool.
+The cache releases the short revision lookup before waiting for a build.
+It holds no database connection while waiting for another reader or a free
+slot. A pool checkout timeout returns a retryable 503.
 
 ## Cached data and freshness
 
@@ -38,12 +39,26 @@ article texts). A single full result is capped at 100,000 IDs. Larger results
 use bounded per-page entries and a cached overflow marker; offsets and page sizes
 remain part of those page keys. Empty results also consume an entry/weight.
 
-Cold work is serialized within each process to avoid duplicate rebuilds and
-CPU saturation. Waiting for admission is capped at five seconds; excess demand
-receives HTTP 503 with `Retry-After: 5` and `Cache-Control: no-store`. This bounds
-admission waiting, not SQL execution time. A process restart, publication batch,
-new search or expiry can still cause a cold SQL scan. This change does not claim
-that every unique query executes in constant time.
+One reader builds each cacheable key per revision and UTC date. Identical
+requests wait for it and check the revision again. Up to two independent
+builds run concurrently per process. Cache hits bypass the build slots.
+The metadata lock protects only the in-memory entries and pending builds.
+Admission has a five-second wait budget. On overload the web app returns
+503 with `Retry-After: 5` and `Cache-Control: no-store`. SQL execution and
+connection checkout have independent timeouts.
+
+## RSS and downloads
+
+RSS selects only the newest 50 eligible IDs. Simple text searches traverse
+FTS5 in descending rowid order and check membership and summaries before
+the limit. Identity and structured filters use the regular catalogue query.
+The cache key omits page, size and sort controls. The renderer rechecks
+visibility when loading the articles.
+
+CSV and JSON exports use one ordered SQL cursor with batches of 32 rows.
+Only the encoded response and the current batch need to stay in memory.
+The cursor closes before the response is sent. The 1,000-row cap, offset,
+CSV encoding and escaping, header fields and JSON representation are unchanged.
 
 ## Crawl limits
 
@@ -59,7 +74,23 @@ Home, topic landing pages, ordinary `offset`/`limit` pagination, default sort,
 empty filter controls, tracking parameters and unfiltered RSS/API requests do
 not consume the bucket and remain accessible even after it is exhausted.
 Article details, sitemaps, robots, citation endpoints and assets are outside it.
-Excess filtered requests receive HTTP 429; login limits remain separate.
+Excess filtered requests receive HTTP 429. Login limits remain separate.
+
+The following shared limits also apply across client addresses. An empty
+nginx zone key exempts verified Google common crawlers from these limits.
+At saturation, legitimate requests can receive 429. Review the counters
+by route when deciding whether to adjust the ceilings.
+
+| Route | Request budget | Concurrent requests |
+|---|---|---|
+| CSV / JSON exports | Requests without a nonempty limit share 6/minute with a burst of 1 | 2 total, including at most 1 without a limit |
+| Filtered catalogue, topics and article list API | Missing, empty or legacy qv=1 share 1/second with a burst of 2 | 6 shared with filtered RSS |
+| Filtered RSS | 15/minute with a burst of 1 | Same 6 |
+| Article citation downloads | No additional frequency limit | 12 |
+
+The normal search form sends qv=2. Standard export links include the
+page limit. These parameters do not exempt a request from its shared
+concurrency limit. Unfiltered browsing and the sitemap have no new limits.
 
 Google common crawlers, including Googlebot, are exempt from this catalogue
 bucket even on filtered URLs. The nginx `geo` lookup uses the actual client IP

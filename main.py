@@ -1,8 +1,6 @@
 """NeuroReadout 2.0: server-rendered research pages and a small admin API."""
 from timeutils import utcnow
 from publication_dates import stored_dates, date_entry, DATE_POLICY_VERSION
-import csv
-import io
 import json
 import re
 import asyncio
@@ -20,18 +18,19 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from sqlalchemy import func, delete, or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, TimeoutError as PoolTimeout
 
 from config import Settings, ROOT
 from source_refresh import needs_source_refresh
 from database import Database, Article, Category, AdminSession, PipelineRun, UpdateJob, UpdateItem, input_digest
 from middleware import RequestBodyLimit
 from auth import COOKIE, current_admin, login, csrf_token, token_hash
-from content import ArticleContent, RESEARCH_FIELDS, content_for, public_article, path_for, indexable, remember_content, restore_content, update_manual_content_source
+from content import ArticleContent, content_for, public_article, path_for, indexable, remember_content, restore_content, update_manual_content_source
 from seo import article_seo
 from rss import rss_document
 from topic_colors import topic_styles
-from queries import Filters, article_query, articles_by_ids, citation, csv_cell
+from queries import Filters, article_query, articles_by_ids, citation
+from export_articles import EXPORT_LIMIT, export_body
 from catalogue_cache import CatalogueCache, CatalogueBusy
 from search import identify, search_presentations
 from discovery import register_discovery
@@ -212,6 +211,7 @@ def create_app(settings=None, db_store=None):
     register_page_routes(app, db_store, settings)
     register_discovery(app, db_store, settings)
 
+    @app.exception_handler(PoolTimeout)
     @app.exception_handler(CatalogueBusy)
     async def catalogue_busy(request, exc):
         return Response('Catalogue is busy. Please retry shortly.', status_code=503,
@@ -378,10 +378,8 @@ def create_app(settings=None, db_store=None):
 
     @app.get('/rss.xml')
     def rss(filters: Annotated[Filters, Query()], db=Depends(get_db)):
-        # Subscription filters never freeze a reader on a particular page or old-first sort.
-        filters.offset = 0; filters.limit = 50; filters.order = 'desc'; filters.sort_by = 'id'
         params = filters.model_dump(include=FOLLOW_FIELDS, exclude_defaults=True, exclude_none=True)
-        _, ids = catalogue.page(filters, summary_only=True)
+        ids = catalogue.rss_ids(filters)
         rows = articles_by_ids(db, ids)
         topic = db.get(Category, filters.category_id) if filters.category_id else None
         label = ' · '.join(filter(None, [filters.q or filters.keyword, topic.display_name if topic else '', filters.source])) or 'Latest research'
@@ -436,21 +434,10 @@ def create_app(settings=None, db_store=None):
             raise HTTPException(410, 'PDF export has been retired. Use CSV, JSON, RIS or BibTeX.')
         if format not in ('csv', 'json'):
             raise HTTPException(404, 'Unknown export format')
-        rows = article_query(db, filters).offset(filters.offset).limit(1000).all()
-        data = [public_article(a) for a in rows]
-        headers = {'Content-Disposition': f'attachment; filename="neuroreadout.{format}"', 'X-Export-Limit': '1000'}
-        if format == 'json':
-            return JSONResponse(data, headers=headers)
-        out = io.StringIO(newline='')
-        writer = csv.writer(out)
-        fields = ['id', 'original_title', 'authors', 'journal', 'doi', 'source', 'source_status', 'source_text_type',
-                  'publication_date', 'date_precision', 'publication_date_kind', 'display_date', 'display_date_kind', 'date_label', 'url', 'summary', 'study_type', 'limitations',
-                  *RESEARCH_FIELDS, 'study_design', 'study_systems', 'methods', 'conditions',
-                  'topic_status', 'primary_topic', 'topic_ids', 'topic_reason', 'content_version']
-        writer.writerow(fields)
-        for row in data:
-            writer.writerow([csv_cell(json.dumps(row[f], ensure_ascii=False) if isinstance(row.get(f), list) else row.get(f)) for f in fields])
-        return Response('\ufeff' + out.getvalue(), media_type='text/csv; charset=utf-8', headers=headers)
+        headers = {'Content-Disposition': f'attachment; filename="neuroreadout.{format}"',
+                   'X-Export-Limit': str(EXPORT_LIMIT)}
+        media_type = 'application/json' if format == 'json' else 'text/csv; charset=utf-8'
+        return Response(export_body(db, filters, format), media_type=media_type, headers=headers)
 
     @app.get('/library/', response_class=HTMLResponse)
     def library(request: Request):

@@ -2,7 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from dataclasses import replace
-from threading import Barrier
+from threading import Barrier, Event
 import json
 import sqlite3
 
@@ -193,6 +193,112 @@ def test_simultaneous_misses_build_once(cache, store, published_article, monkeyp
         results = list(pool.map(request, range(6)))
     assert results == [(1, (published_article,))] * 6
     assert len(calls) == 1
+
+
+def test_hot_hits_and_independent_work_can_pass_a_slow_builder(store, published_article):
+    cache = CatalogueCache(store.session, max_builds=2)
+    warm = cache.page(Filters())
+    started, finish = Event(), Event()
+
+    def slow(db, _):
+        started.set()
+        assert finish.wait(5)
+        return 'done', 1
+
+    with ThreadPoolExecutor(max_workers=3) as workers:
+        leader = workers.submit(cache._get, 'slow', slow)
+        try:
+            assert started.wait(3)
+            assert workers.submit(cache.page, Filters()).result(timeout=2) == warm
+            assert workers.submit(cache.topics).result(timeout=2) == {'imaging': 1}
+            assert not leader.done()
+        finally:
+            finish.set()
+        assert leader.result(timeout=3) == 'done'
+    assert not cache._building
+
+
+def test_cold_work_is_bounded_and_waiters_release_connections(store, published_article):
+    cache = CatalogueCache(store.session, max_builds=1, wait_timeout=0.05)
+    started, finish = Event(), Event()
+    warm = cache.page(Filters())
+
+    def slow(db, _):
+        db.connection()
+        started.set()
+        assert finish.wait(5)
+        return 'first', 1
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        leader = workers.submit(cache._get, 'first', slow)
+        try:
+            assert started.wait(3)
+            assert cache.page(Filters()) == warm
+            for key in ('first', 'second'):
+                with pytest.raises(CatalogueBusy):
+                    cache._get(key, lambda *_: pytest.fail('too many active builders'))
+                assert store.engine.pool.checkedout() == 1
+            assert len(cache._building) == 1
+        finally:
+            finish.set()
+        assert leader.result(timeout=3) == 'first'
+    assert cache._get('second', lambda *_: ('ready', 1)) == 'ready'
+    assert not cache._building and store.engine.pool.checkedout() == 0
+
+
+def test_late_builder_cannot_replace_new_revision(store, published_article):
+    cache = CatalogueCache(store.session)
+    started, finish = Event(), Event()
+
+    def slow(db, _):
+        started.set()
+        assert finish.wait(5)
+        return (published_article,), 1
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        leader = workers.submit(cache._get, 'result', slow)
+        try:
+            assert started.wait(3)
+            with sqlite3.connect(store.path) as writer:
+                writer.execute('UPDATE articles SET is_hidden=1 WHERE id=?', (published_article,))
+            newer = workers.submit(cache._get, 'result', lambda *_: ((), 1))
+            assert newer.result(timeout=2) == ()
+        finally:
+            finish.set()
+        leader.result(timeout=3)
+    assert cache._get('result', lambda *_: pytest.fail('new result was lost')) == ()
+    assert cache._weight == 1 and not cache._building
+
+
+def test_builder_failure_and_uncached_rankings_release_capacity(store):
+    cache = CatalogueCache(store.session, max_builds=1, wait_timeout=0.2)
+
+    def fail(*_):
+        raise RuntimeError('test')
+
+    with pytest.raises(RuntimeError):
+        cache._get('error', fail)
+    assert cache._get('error', lambda *_: ('ready', 1)) == 'ready'
+    for value in range(3):
+        assert cache._get('relevance', lambda *_: (value, 1), cache=False) == value
+    assert len(cache._entries) == 1 and not cache._building
+
+
+def test_unavailable_revision_connection_is_retryable(store, published_article, tmp_path):
+    store.engine.dispose()
+    store.engine = create_engine('sqlite:///' + str(store.path), pool_size=1, max_overflow=0,
+                                 pool_timeout=0.05, connect_args={'check_same_thread': False})
+    store.session = sessionmaker(bind=store.engine, expire_on_commit=False)
+    settings = replace(Settings.from_env(), database_path=store.path,
+                       site_url='http://testserver', sitemap_dir=tmp_path / 'maps')
+    with TestClient(create_app(settings, store)) as client:
+        with store.engine.connect():
+            response = client.get('/api/articles')
+            assert response.status_code == 503
+            assert response.headers['retry-after'] == '5'
+            assert response.headers['cache-control'] == 'no-store'
+            assert 'QueuePool' not in response.text
+        assert client.get('/api/articles').status_code == 200
 
 
 def test_busy_gate_returns_retryable_503_without_db_checkout(client, published_article):

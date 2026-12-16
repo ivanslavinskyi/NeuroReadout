@@ -1,6 +1,6 @@
 """Bounded, revision-aware discovery cache; never stores article bodies or HTML."""
 from collections import OrderedDict
-from threading import Lock
+from threading import BoundedSemaphore, Event, Lock
 from time import monotonic
 
 from sqlalchemy import text, func
@@ -25,7 +25,9 @@ class CatalogueCache:
     """
 
     def __init__(self, session_factory, *, max_entries=128, max_ids=500_000,
-                 max_entry_ids=100_000, ttl=300, wait_timeout=5):
+                 max_entry_ids=100_000, ttl=300, wait_timeout=5, max_builds=2):
+        if max_builds < 1:
+            raise ValueError('max_builds must be positive')
         self.session_factory = session_factory
         self.max_entries = max_entries
         self.max_ids = max_ids
@@ -33,44 +35,85 @@ class CatalogueCache:
         self.ttl = ttl
         self.wait_timeout = wait_timeout
         self._lock = Lock()
+        self._building = {}
+        self._capacity = BoundedSemaphore(max_builds)
         self._entries = OrderedDict()
         self._weight = 0
         self._version = None
 
     def _get(self, key, build, *, ttl=None, cache=True):
-        if not self._lock.acquire(timeout=self.wait_timeout):
-            raise CatalogueBusy()
-        try:
-            # The lock precedes checkout. Even a one-connection pool can progress.
+        """Share each cold build. Cached readers bypass the cold work limit."""
+        deadline = monotonic() + self.wait_timeout
+        while True:
+            if not self._lock.acquire(timeout=max(0, deadline - monotonic())):
+                raise CatalogueBusy()
+            try:
+                observed = self._version
+            finally:
+                self._lock.release()
             with self.session_factory() as db:
                 now = utcnow()
                 revision = db.execute(text('SELECT requested_revision FROM sitemap_state WHERE id=1')).scalar_one()
-                version = (revision, now.date())
+            version = (revision, now.date())
+            token = (version, key)
+            if not self._lock.acquire(timeout=max(0, deadline - monotonic())):
+                raise CatalogueBusy()
+            try:
                 if version != self._version:
+                    if observed != self._version:
+                        # A delayed reader must not invalidate a newer cache generation.
+                        if monotonic() >= deadline:
+                            raise CatalogueBusy()
+                        continue
                     self._entries.clear()
                     self._weight = 0
                     self._version = version
-                entry = self._entries.pop(key, None)
+                entry = self._entries.pop(key, None) if cache else None
                 if entry is not None:
                     value, expires, weight = entry
-                    if cache and expires > monotonic():
+                    if expires > monotonic():
                         self._entries[key] = entry
                         return value
                     self._weight -= weight
-                value, weight = build(db, now)
-                # SELECTs in SQLite's legacy transaction mode can see a writer
-                # between statements. Never retain a result spanning revisions.
-                after = db.execute(text('SELECT requested_revision FROM sitemap_state WHERE id=1')).scalar_one()
-                if cache and after == revision and weight <= self.max_ids:
-                    while self._entries and (len(self._entries) >= self.max_entries
-                                              or self._weight + weight > self.max_ids):
-                        _, (_, _, removed) = self._entries.popitem(last=False)
-                        self._weight -= removed
-                    self._entries[key] = (value, monotonic() + (self.ttl if ttl is None else ttl), weight)
-                    self._weight += weight
-                return value
+                pending = self._building.get(token) if cache else None
+                if pending is None:
+                    if cache:
+                        self._building[token] = Event()
+                    break
+            finally:
+                self._lock.release()
+            if not pending.wait(timeout=max(0, deadline - monotonic())):
+                raise CatalogueBusy()
+            # A writer, expiry or a failed builder may have intervened. Read the revision again.
+
+        try:
+            return self._build(key, build, now, version, deadline, ttl, cache)
         finally:
-            self._lock.release()
+            if cache:
+                with self._lock:
+                    self._building.pop(token).set()
+
+    def _build(self, key, build, now, version, deadline, ttl, cache):
+        if not self._capacity.acquire(timeout=max(0, deadline - monotonic())):
+            raise CatalogueBusy()
+        try:
+            with self.session_factory() as db:
+                value, weight = build(db, now)
+                if not cache or weight > self.max_ids or self.max_entries <= 0:
+                    return value
+                # SQLite SELECTs can see a writer between statements.
+                after = db.execute(text('SELECT requested_revision FROM sitemap_state WHERE id=1')).scalar_one()
+        finally:
+            self._capacity.release()
+        with self._lock:
+            if self._version == version == (after, utcnow().date()):
+                while self._entries and (len(self._entries) >= self.max_entries
+                                          or self._weight + weight > self.max_ids):
+                    _, (_, _, removed) = self._entries.popitem(last=False)
+                    self._weight -= removed
+                self._entries[key] = (value, monotonic() + (self.ttl if ttl is None else ttl), weight)
+                self._weight += weight
+        return value
 
     def page(self, filters, *, summary_only=False):
         """Return exact total and ordered page IDs, independent of page size/cookie."""
@@ -110,3 +153,15 @@ class CatalogueCache:
     def arrivals(self):
         value = self._get(('arrivals',), lambda db, now: (recent_arrivals(db, now), 1), ttl=30)
         return dict(value)
+
+    def rss_ids(self, filters):
+        from rss_selection import select_rss_ids
+        from taxonomy import FOLLOW_FIELDS
+
+        key = ('rss', tuple(sorted(filters.model_dump(include=FOLLOW_FIELDS).items())))
+
+        def build(db, now):
+            ids = select_rss_ids(db, filters)
+            return ids, max(1, len(ids))
+
+        return self._get(key, build)
